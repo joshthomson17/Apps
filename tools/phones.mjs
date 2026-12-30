@@ -40,6 +40,8 @@ export function relay(html) {
 /* const t = await phones('yahtzee', { shots: dir }); const a = await t.add('Ana');
    await a.pg.goto(t.url) ... await t.until(async () => ..., 20000, 'what'); await t.done();
    Page errors on any phone fail the test in done(). */
+// Makes Chromium take the iPhone's path for ticking buttons: no vibration, but switches. IPHONE=1 before any test that uses this file.
+export const iphone = () => { matchMedia = ((m) => (q) => /pointer: coarse/.test(q) ? { matches: true } : m(q))(matchMedia); Object.defineProperty(Navigator.prototype, 'vibrate', { value: undefined }); HTMLInputElement.prototype.switch = false; };
 export async function phones(app, o = {}) {
   const r = relay(o.html || readFileSync(join(ROOT, app, 'index.html'))), browser = await pw.chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   await new Promise((ok) => r.srv.listen(0, ok));
@@ -48,7 +50,7 @@ export async function phones(app, o = {}) {
   return {
     relay: r, list, errors, url: `http://localhost:${port}/?ice=none&relays=nostr%2Bws://localhost:${port}`,
     log: (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a),
-    async add(n, vp) { const ctx = await browser.newContext({ viewport: vp || { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true }), x = { n, ctx }; list.push(x); await tab(x); return x; },
+    async add(n, vp) { const ctx = await browser.newContext({ viewport: vp || { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true }), x = { n, ctx }; if (process.env.IPHONE) await ctx.addInitScript(iphone); list.push(x); await tab(x); return x; },
     kill: async (x) => { x.up = false; await x.pg.close(); }, // closes the tab; storage survives
     revive: tab, live: () => list.filter((x) => x.up),
     async until(f, ms, what) { const end = Date.now() + ms, s = Date.now(); let e; while (Date.now() < end) { try { if (await f()) return Date.now() - s; } catch (x) { e = x; } await sleep(120); } throw new Error('timed out waiting for ' + what + (e ? ': ' + e.message : '')); },

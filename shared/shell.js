@@ -11,13 +11,15 @@
      solo: {                              // playing without friends
        fields: [{k: 'level', label: 'Level', opts: [['easy', 'Easy'], …], def: 'medium'}],
                                           // seg: a few short options; or {type: 'select'}; {half: true} pairs two
-                                          // up; {when: function (values) -> bool} shows it only sometimes
+                                          // up; {when: function (values) -> bool} greys it out at other times; neighbours with
+                                          // the same label share one place
        ready: Promise,                    // optional: something still loading
        start: function (values) {},       // begin; call ui.play('solo', …) once the board is up
        saved: function () {},             // -> null, or {title, note} for the card on the home screen
        resume: function () {}
      },
      friends: {…},                        // see lobby.js
+     touch: '.spot',                      // optional: things to tap that aren't <button>s, so they tick on iPhone
      menu: function () {},                // -> extra menu items: [{label, note, go}]
      leave: function () {}                // going home: stop the board. Solo games stay saved.
    });
@@ -32,6 +34,7 @@
    ui.ask(title, text, yes, go)           are you sure?
    ui.toast(text)  ui.cue(text)           cue() is the big "Your turn", with a sound and a buzz
    ui.sound(name)  ui.tone(…)             tap place deal turn win lose no; silent when muted
+   ui.buzz(ms or pattern)                 a vibration of its own; taps, turns, deals and wins have theirs
    ui.count(2, 'win') -> '2 wins'         ui.ordinal(3) -> '3rd'
    ui.el(tag, class, text)  ui.button(text, kind, go)  ui.avatar(name, n)  ui.strip(box, players, pick)
    ui.get(key) ui.set(key, value)         storage for this game */
@@ -95,12 +98,52 @@ function Shell(o) {
     lose: function () { [440, 370, 311].forEach(function (f, i) { ui.tone(f, 0.3, i * 0.15, 'sine', 0.1); }); },
     no: function () { ui.tone(196, 0.16, 0, 'square', 0.04); }
   };
-  ui.sound = function (n) { if (SOUND[n]) SOUND[n](); };
+  var BUZZ = { deal: [10, 60, 10], turn: 60, win: [40, 60, 40, 60, 120] };
+  ui.sound = function (n) { if (SOUND[n]) SOUND[n](); if (BUZZ[n]) ui.buzz(BUZZ[n]); };
+
+  /* ---------- touch you can feel ----------
+     Android can vibrate whenever we like. An iPhone only gives the tick of its own on/off
+     switch, and only to a finger, so every button there has an invisible switch lying over
+     it. Before iOS 26.5 a page could also flip one itself: ui.buzz tries, for "Your turn". */
+  var FINGER = matchMedia('(pointer: coarse)').matches, SWITCH = FINGER && !navigator.vibrate && 'switch' in document.createElement('input'), FELT = 'button:not(.chip)' + (o.touch ? ', ' + o.touch : ''), felt = 0, flip = null, press = 0;
+  ui.feels = function () { return SWITCH || (FINGER && !!navigator.vibrate); };
+  ui.still = function () { return !!ui.shared('still'); };
+  ui.buzz = function (p) {
+    if (ui.still()) return;
+    if (navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} else if (flip && Date.now() - felt > 250) flip.click();
+  };
+  function lay(b) {
+    if (!b.isConnected || b.querySelector('.press')) return;
+    var i = ui.el('input', 'press'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; i.setAttribute('aria-hidden', 'true');
+    if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
+    i.addEventListener('click', function (e) { // a switch can report one tap twice: the second comes with no new press
+      var t = Date.now(); if (i.press === press && t - i.at < 600) { e.stopImmediatePropagation(); e.preventDefault(); } else { i.press = press; i.at = t; }
+    });
+    b.appendChild(i);
+  }
+  function feel() {
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest(FELT), t = Date.now();
+      if (!b) return;
+      felt = t; if (!SWITCH) ui.buzz(8);
+    }, true);
+    if (!SWITCH) return;
+    document.addEventListener('pointerdown', function () { press++; }, true);
+    flip = ui.el('label', 'flip'); lay(document.body.appendChild(flip)); flip.setAttribute('aria-hidden', 'true'); flip.onclick = function (e) { e.stopPropagation(); };
+    document.body.classList.toggle('still', ui.still());
+    document.querySelectorAll(FELT).forEach(lay);
+    new MutationObserver(function (list) {
+      list.forEach(function (m) {
+        var up = m.target.closest(FELT); if (up) lay(up); // its words changed, taking the switch with them
+        m.addedNodes.forEach(function (n) { if (n.nodeType !== 1) return; if (n.matches(FELT)) lay(n); n.querySelectorAll(FELT).forEach(lay); });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
 
   /* ---------- messages ---------- */
   function flash(id, text, ms) { var e = $(id); e.textContent = text; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(timers[id]); timers[id] = setTimeout(function () { e.classList.remove('on'); }, ms); }
   ui.toast = function (t) { flash('#toast', t, 2400); };
-  ui.cue = function (t) { flash('#cue', t || 'Your turn', 1300); ui.sound('turn'); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} };
+  ui.cue = function (t) { flash('#cue', t || 'Your turn', 1300); ui.sound('turn'); };
 
   /* ---------- sheets ---------- */
   /* opts.stay: can't be dismissed by tapping outside. opts.name: what ui.showing says. */
@@ -137,11 +180,15 @@ function Shell(o) {
     fields.forEach(function (x) { if (!x.opts.some(function (q) { return q[0] === v[x.k]; })) v[x.k] = x.def !== undefined ? x.def : x.opts[0][0]; });
     function live() { return fields.filter(function (x) { return !x.when || x.when(v); }); }
     function draw() {
-      var ks = live().map(function (x) { return x.k; }).join();
+      var on = live(), ks = on.map(function (x) { return x.k; }).join();
       if (ks === shown) return;
       shown = ks; f.textContent = '';
       var pair = null;
-      live().forEach(function (x) {
+      // every question keeps its place, whether or not it applies, so none of them jumps when you answer another
+      fields.filter(function (x, i) {
+        var same = fields.filter(function (y) { return y.label === x.label; });
+        return x === (same.filter(function (y) { return on.indexOf(y) >= 0; })[0] || same[0]);
+      }).forEach(function (x) {
         var l = ui.el(x.type === 'select' ? 'label' : 'div', 'f', x.label), into = f;
         if (x.half) { if (!pair) { pair = ui.el('div', 'pair'); f.appendChild(pair); } into = pair; } else pair = null;
         if (x.type === 'select') {
@@ -157,6 +204,7 @@ function Shell(o) {
           });
           l.appendChild(g);
         }
+        if (on.indexOf(x) < 0) { l.classList.add('off'); l.querySelectorAll('button, select').forEach(function (e) { e.disabled = true; }); }
         into.appendChild(l);
       });
     }
@@ -219,7 +267,9 @@ function Shell(o) {
       if (friends) item('Invite friends', '', function () { ui.lobby.invite(); });
       (o.menu ? o.menu() : []).forEach(function (x) { if (x) item(x.label, x.note, x.go, x.danger ? 'danger' : ''); });
       item('How to play', '', ui.rules);
-      var m = item('Sound', ui.muted() ? 'Off' : 'On', function () { ui.shared('muted', !ui.muted()); m.lastChild.textContent = ui.muted() ? 'Off' : 'On'; ui.sound('tap'); });
+      var toggle = function (label, off, set) { var b = item(label, off() ? 'Off' : 'On', function () { set(!off()); b.querySelector('small').textContent = off() ? 'Off' : 'On'; }); };
+      toggle('Sound', ui.muted, function (v) { ui.shared('muted', v); ui.sound('tap'); });
+      if (ui.feels()) toggle('Vibration', ui.still, function (v) { ui.shared('still', v); document.body.classList.toggle('still', v); ui.buzz(30); });
       item('Refresh app', '', null).setAttribute('data-refresh', ''); // handled in pwa.js
       if (friends) item('Leave game', '', function () { ui.lobby.leave(); }, 'danger'); else item('New game', '', ui.setup);
       s.append(box, ui.button('Back to the game', '', ui.close));
@@ -265,7 +315,7 @@ function Shell(o) {
     veil = ui.el('div', 'veil'); sheet = ui.el('div', 'sheet'); sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.tabIndex = -1; veil.appendChild(sheet);
     veil.addEventListener('click', function (e) { if (e.target === veil && now && !now.stay) ui.close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && now && !now.stay) ui.close(); });
-    var c = ui.el('div'), t = ui.el('div'); c.id = 'cue'; t.id = 'toast'; c.setAttribute('role', 'status'); t.setAttribute('role', 'status'); document.body.append(veil, c, t);
+    var c = ui.el('div'), t = ui.el('div'); c.id = 'cue'; t.id = 'toast'; c.setAttribute('role', 'status'); t.setAttribute('role', 'status'); document.body.append(veil, c, t); feel();
     if (o.friends) ui.lobby = Lobby(ui, Object.assign({ game: o.game, title: o.title }, o.friends));
   })();
   ui.boot = function () {

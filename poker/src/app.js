@@ -316,7 +316,7 @@
     var t = G.table, i = t.seat(), X = t.X, r = i >= 0 ? h.r[i] : null, dealt = r && h.phase !== 'deal', cs = dealt ? (X && X.hole) || (t.shown()[i]) || [null, null] : [];
     if (h && h.phase === 'done' && h.res.t === 'void') cs = [];
     var arriving = cs.length && U.dealt !== h.id && !U.first && Fx.on(), H = $('#hole');
-    if (cs.length && U.dealt !== h.id) { U.dealt = h.id; if (arriving) { U.dealUntil = Date.now() + dealDelay(h, i, 1) + 400; setTimeout(soon, U.dealUntil - Date.now() + 10); for (var q = 0; q < Math.min(8, h.r.length * 2); q++) setTimeout(snd.card, q * 80); } }
+    if (cs.length && U.dealt !== h.id) { U.dealt = h.id; if (arriving) { ui.buzz([10, 90, 10]); U.dealUntil = Date.now() + dealDelay(h, i, 1) + 400; setTimeout(soon, U.dealUntil - Date.now() + 10); for (var q = 0; q < Math.min(8, h.r.length * 2); q++) setTimeout(snd.card, q * 80); } }
     if (cs.length && Date.now() < U.dealUntil) cs = [null, null]; // they land face down, then turn over
     if (changed('hole', [cs, h && h.id, hot])) {
       var was = H.dataset.up === (h && h.id);
@@ -332,6 +332,7 @@
     var b = t.board().slice(0, U.bd.n), txt = '', sub = '';
     if (cs.length && cs[0] !== null) { var hi = cs.slice().sort(function (x, y) { return Engine.rankOf(y) - Engine.rankOf(x); }); txt = b.length ? Engine.describe(Engine.evaluate(b.concat(cs))) : Engine.rankOf(cs[0]) === Engine.rankOf(cs[1]) ? Engine.describe(Engine.evaluate(cs)) : faceText(hi[0]) + ' ' + faceText(hi[1]) + (Engine.suitOf(cs[0]) === Engine.suitOf(cs[1]) ? ' suited' : ''); }
     if (r && r.f) { txt = 'Folded'; sub = ''; }
+    var out = t.mine(); if (S.cfg.tour && out && out.place && (U.settled || !r)) txt = 'You finished ' + ui.ordinal(out.place);
     if (changed('hint', [txt, sub])) { var K = $('#hint'); K.textContent = ''; if (txt) K.appendChild(ui.el('b', '', txt)); if (sub) K.append(sub); }
   }
 
@@ -397,7 +398,7 @@
     else if (k[0] === 'next') A.appendChild(ui.button(k[1], 'ghost', function () { t.next(); }));
     else if (k[0] === 'over') { row.append(ui.button('Results', 'ghost', results), ui.button('Play again', '', function () { if (G.solo) ui.setup(); else ui.lobby.again(); })); A.appendChild(row); }
     else if (k[0] === 'out') {
-      A.appendChild(ui.el('div', 'wait', 'You finished ' + ui.ordinal(k[1]))); row.append(ui.button('New game', 'ghost', ui.setup), ui.button('Skip to the result', '', function () { t.finish(); })); A.appendChild(row);
+      row.append(ui.button('New game', 'ghost', ui.setup), ui.button('Skip to the result', '', function () { t.finish(); })); A.appendChild(row);
     } else if (k[0] === 'plan') {
       row.className = 'plan'; A.appendChild(row);
       k[1].forEach(function (c) { var b = ui.el('button', '', c[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(c[0] === k[2])); b.onclick = function () { choose(c[0]); }; row.appendChild(b); });
@@ -418,10 +419,11 @@
   function reactions(box) {
     var open = ui.el('button', 'react', '🙂'); open.type = 'button'; open.setAttribute('aria-label', 'React');
     open.onclick = function () {
-      box.textContent = ''; box.classList.add('moods');
+      if (box.classList.contains('moods')) { delete U.sig.acts; return render(); }
+      box.textContent = ''; box.className = 'moods';
       MOODS.forEach(function (e, i) { var b = ui.el('button', '', e); b.type = 'button'; b.setAttribute('aria-label', 'React ' + e); b.onclick = function () { G.table.say(['x', i, Date.now()]); delete U.sig.acts; render(); }; box.appendChild(b); });
     };
-    box.appendChild(open);
+    $('#acts').appendChild(open);
   }
 
   /* ---------- how it's going ---------- */

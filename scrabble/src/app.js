@@ -202,7 +202,7 @@
   function canArrange() { return !!now && !now.S.over && !busy; }
 
   /* ---------- moving tiles about ---------- */
-  function moved(sound) { ui.sound(sound || 'tap'); drawBoard(); drawRack(); drawButtons(); }
+  function moved(sound) { ui.sound(sound || 'tap'); ui.buzz(10); drawBoard(); drawRack(); drawButtons(); }
   function tapSlot(slot) {
     if (!canArrange()) return;
     var here = rack[slot] && !from(slot);

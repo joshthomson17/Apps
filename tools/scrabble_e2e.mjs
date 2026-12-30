@@ -10,7 +10,7 @@ const S = createRequire(import.meta.url)('../scrabble/src/engine.js');
 const dict = new S.Dictionary(readFileSync(join(ROOT, 'scrabble/words.txt'), 'utf8'));
 const si = process.argv.indexOf('--shots'), t = await phones('scrabble', { shots: si > 0 ? process.argv[si + 1] : null });
 const a = await t.add('A'), p = a.pg, shot = async (n) => { await sleep(300); await t.shot(a, n); };
-await p.addInitScript(() => { window.buzzed = 0; navigator.vibrate = () => ++window.buzzed; });
+await p.addInitScript(() => { window.buzzed = 0; navigator.vibrate = (x) => { window.buzzed += x === 60; }; });
 
 const press = (name) => p.locator('.sheet').getByRole('button', { name, exact: true }).click(), shut = () => p.waitForFunction(() => !document.querySelector('.veil.on'));
 const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('scrabble.save'))), text = (q) => p.locator(q).innerText(), vis = (q) => p.locator(q).first().isVisible();
@@ -61,7 +61,7 @@ s = await saved(); assert.equal(s.S.log[4].main, tip[1]); assert.equal(s.S.log[4
 await p.click('#btn-pass'); await press('Cancel'); assert.equal((await saved()).S.log.length, 6); await shut(); await p.click('#btn-pass'); await press('Pass'); await turns(8); assert.equal((await saved()).S.log[6].kind, 'pass');
 await a.ctx.setOffline(false); await setRack(['?', 'A', 'E', 'S', 'T', 'R', 'I']); await a.ctx.setOffline(true);
 await p.click('#btn-recall', { timeout: 500 }).catch(() => {}); s = await saved(); m = best(s, (m) => m.placed.some((q) => q.blank)); const other = m.placed.find((q) => q.blank);
-await p.locator('#rack .slot').nth(0).tap(); await p.locator(`.cell[data-i="${other.index}"]`).tap(); assert.equal(await p.locator('.letters button').count(), 26); await shot('10-blank'); await press('Cancel'); await shut(); assert.equal(await p.locator('.board .tile.new').count(), 0);
+await p.locator('#rack .tile').filter({ has: p.locator('.lt', { hasText: /^$/ }) }).first().tap(); await p.locator(`.cell[data-i="${other.index}"]`).tap(); await p.locator('.letters button').nth(25).waitFor({ timeout: 5000 }); assert.equal(await p.locator('.letters button').count(), 26); await shot('10-blank'); await press('Cancel'); await shut(); assert.equal(await p.locator('.board .tile.new').count(), 0);
 for (const q of m.placed) await put(q); await p.click('#btn-play'); await turns(10); s = await saved(); assert.equal(s.S.log[8].main, m.word); assert(s.S.board[other.index].blank); t.log('ok offline: swap, hint, pass and a blank');
 
 /* ---------- to the end ---------- */

@@ -151,7 +151,7 @@ function Lobby(ui, o) {
           d.append(box, el('div', 'code-big', pretty(r.code)), sh);
           if (o.extra) o.extra(d, r);
         }
-        var ul = el('ul', 'people');
+        var ul = el('ul', 'people' + (o.max > 2 ? ' many' : '')); ul.id = 'invite';
         ps.forEach(function (x, i) { var li = el('li', x.here ? '' : 'away'); li.append(ui.avatar(x.name, i), document.createTextNode(x.name), el('small', '', x.me ? 'You' : x.here ? '' : 'Away')); ul.appendChild(li); });
         d.append(ul, el('p', '', ph === 'watching' ? 'A game is already under way. You’ll be in the next one.' : inGame && ph === 'playing' ? say(o.late) || 'Anyone who joins now plays in the next game.' :
           here.length < 2 ? (!r.connected() && !r.relays() ? 'Connecting…' : 'Waiting for someone to join…') : here.length > o.max ? o.max + ' can play at once. Anyone who sits out goes first next time.' : 'Anyone can start once everyone’s here.'));
@@ -191,7 +191,7 @@ function Lobby(ui, o) {
     if (w && (w.away || w.canSkip)) t = w.text || w.name + (w.left ? ' has left' : w.away ? ' is away' : ' is taking a while'); else if (on && !r.connected()) t = 'Reconnecting…';
     var k = t + '|' + !!(w && w.canSkip);
     if (b.dataset.k === k) return;
-    b.dataset.k = k; b.textContent = t;
+    b.dataset.k = k; b.textContent = ''; if (t) b.append(el('span', '', t)); b.previousSibling.classList.toggle('told', !!t);
     if (w && w.canSkip) b.appendChild(button(w.verb || 'Skip their turn', 'small', function () { r.skip(); }));
   }
 

@@ -73,8 +73,9 @@ input { user-select: text; -webkit-user-select: text; }
 .top > button { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--cream); }
 .top > button:active { background: rgba(247,237,216,.12); } .top svg { width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .top .t { text-align: center; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .top .t small { font-weight: 500; font-size: 13.5px; color: var(--dim); } .top .t small::before { content: "·"; margin: 0 6px; }
-.bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 36px; padding: 4px 12px; font-size: 14px; color: var(--warn); } .bar:empty { display: none; }
-.bar .btn.small { min-height: 32px; padding: 4px 13px; font-size: 13.5px; }
+/* a notice stands in for the title, so nothing below has to make room for it */
+.bar { position: absolute; left: 54px; right: 54px; top: var(--st); height: var(--top); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; line-height: 1.2; text-align: center; color: var(--warn); } .top.told .t { visibility: hidden; } .bar:empty { display: none; }
+.bar .btn.small { flex: none; min-height: 34px; padding: 4px 13px; font-size: 13.5px; }
 
 /* who's playing, for games that show a strip of scores */
 .strip { flex: none; display: flex; gap: 7px; padding: 2px 10px 6px; }
@@ -90,7 +91,7 @@ input { user-select: text; -webkit-user-select: text; }
 .sheet { width: 100%; max-width: 460px; max-height: calc(100% - var(--st) - 14px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 22px 20px calc(20px + var(--sb)); border-radius: 22px 22px 0 0; color: var(--ink); background: var(--paper);
   box-shadow: 0 -10px 40px rgba(0,0,0,.4); transform: translateY(26px); transition: transform .22s cubic-bezier(.2,.8,.3,1); outline: 0; }
 .veil.on .sheet { transform: none; }
-@media (min-width: 600px) { .veil { align-items: center; } .sheet { border-radius: 22px; padding-bottom: 20px; } }
+@media (min-width: 600px) { .veil { padding-bottom: 9vh; } .sheet { /* still stood on its bottom edge: its buttons stay put as the words change */ border-radius: 22px; padding-bottom: 20px; } }
 .sheet h2 { font: 700 25px/1.2 var(--serif); } .sheet h3 { font: 700 17px/1.3 var(--sans); margin: 16px 0 4px; }
 .sheet p { margin: 6px 0 0; color: var(--ink-2); } .sheet .mid { text-align: center; }
 .sheet .btn { margin-top: 10px; } .sheet h2 + .btn, .sheet p + .btn, .sheet .form + .btn { margin-top: 18px; } .sheet .row { margin-top: 10px; } .sheet .row .btn { margin-top: 0; }
@@ -99,6 +100,7 @@ input { user-select: text; -webkit-user-select: text; }
 .f { display: block; margin-top: 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
 .f .in, .f select { display: block; width: 100%; height: 50px; margin-top: 5px; padding: 0 14px; border: 1.5px solid var(--paper-3); border-radius: 13px; background: #fff; color: var(--ink); font-size: 17px; font-weight: 600; }
 .f .in.code { text-align: center; letter-spacing: .1em; text-transform: uppercase; }
+.f { transition: opacity .15s; } .f.off { opacity: .32; }
 .err { min-height: 20px; margin-top: 6px; font-size: 14px; color: var(--red); }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-top: 5px; padding: 4px; border-radius: 13px; background: var(--paper-2); }
 .seg button { min-height: 42px; padding: 4px; border-radius: 10px; font-size: 15px; font-weight: 700; color: var(--ink-2); } .seg [aria-pressed=true] { background: var(--green); color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
@@ -110,9 +112,13 @@ input { user-select: text; -webkit-user-select: text; }
 /* friends */
 .qr { display: block; width: min(62vw, 230px); margin: 14px auto 8px; padding: 12px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1.5px var(--paper-2); } .qr svg { display: block; width: 100%; height: auto; }
 .code-big { text-align: center; font: 800 25px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .06em; user-select: text; -webkit-user-select: text; }
-.people { list-style: none; margin: 14px 0 2px; } .people:has(li:nth-child(5)) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; } /* long lists sit side by side, so Start game stays in view */ .people li { display: flex; align-items: center; gap: 11px; padding: 6px 2px; font-weight: 600; } .people small { margin-left: auto; font-weight: 500; color: var(--ink-2); } .people .away { opacity: .5; }
+.people { list-style: none; margin: 14px 0 2px; } .people.many { display: grid; grid-template-columns: 1fr 1fr; align-content: start; column-gap: 16px; } #invite { min-height: 92px; } @media (max-width: 359px) { #invite + p { min-height: 46px; } } /* room for four from the start: nothing moves as they join */ .people li { display: flex; align-items: center; gap: 11px; padding: 6px 2px; font-weight: 600; } .people small { margin-left: auto; font-weight: 500; color: var(--ink-2); } .people .away { opacity: .5; }
 .scan { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; margin-top: 12px; border-radius: 16px; background: #10231b; }
 .spin { width: 34px; height: 34px; margin: 20px auto 6px; border-radius: 50%; border: 3px solid var(--paper-3); border-top-color: var(--green); animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(1turn); } }
+
+/* on iPhone, the switch lying over each button that makes it tick */
+.press { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 1; cursor: inherit; -webkit-tap-highlight-color: transparent; }
+:disabled > .press, .still .press { display: none; } .flip { position: fixed; left: -99px; top: 0; width: 51px; height: 31px; pointer-events: none; }
 
 /* results */
 .cup { text-align: center; font-size: 50px; line-height: 1.15; }
@@ -175,7 +181,7 @@ input { user-select: text; -webkit-user-select: text; }
 .die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: var(--die); height: var(--die); padding: calc(var(--die) * .15); border-radius: 18%; cursor: pointer; background: linear-gradient(150deg, #fff, var(--paper) 55%, var(--paper-2));
   box-shadow: 0 calc(var(--die) * .06) 0 var(--paper-3), 0 calc(var(--die) * .14) calc(var(--die) * .22) rgba(0,0,0,.4); transition: transform .18s, box-shadow .18s, opacity .2s; }
 .held .die { transform: translateY(-7px); box-shadow: 0 calc(var(--die) * .06) 0 var(--paper-3), 0 calc(var(--die) * .2) calc(var(--die) * .26) rgba(0,0,0,.45), 0 0 0 3px var(--gold); }
-.theirs .die { cursor: default; } .die[data-face="0"] { opacity: .5; }
+.theirs .die { cursor: default; } .theirs .press { display: none; } .die[data-face="0"] { opacity: .5; }
 .pip { width: 70%; height: 70%; place-self: center; border-radius: 50%; background: var(--ink); visibility: hidden; } /* TL TR ML C MR BL BR */
 .pip:nth-child(1) { grid-area: 1 / 1; } .pip:nth-child(2) { grid-area: 1 / 3; } .pip:nth-child(3) { grid-area: 2 / 1; } .pip:nth-child(4) { grid-area: 2 / 2; } .pip:nth-child(5) { grid-area: 2 / 3; } .pip:nth-child(6) { grid-area: 3 / 1; } .pip:nth-child(7) { grid-area: 3 / 3; }
 .die:is([data-face="1"], [data-face="3"], [data-face="5"]) .pip:nth-child(4), .die:is([data-face="2"], [data-face="3"], [data-face="4"], [data-face="5"], [data-face="6"]) .pip:is(:nth-child(1), :nth-child(7)),
@@ -189,9 +195,9 @@ input { user-select: text; -webkit-user-select: text; }
 }
 .die.settle { animation: settle .34s cubic-bezier(.3,.7,.4,1); } .held .die.settle { animation: none; }
 @keyframes settle { 0% { transform: translateY(-15px) rotate(calc(var(--way, 1) * 14deg)); } 45% { transform: scale(1.05, .93); } 70% { transform: translateY(-4px) scale(.99, 1.02); } 100% { transform: none; } }
-#hint { min-height: 20px; margin: 11px 0 8px; font-size: 14px; line-height: 20px; color: var(--dim); } #hint b { color: var(--gold); }
+#hint { height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 11px 0 8px; font-size: 14px; line-height: 20px; color: var(--dim); } #hint b { color: var(--gold); }
 #b-undo { flex: 0 0 auto; width: auto; }
-.left { margin-left: 10px; } .left i { display: inline-block; width: 9px; height: 9px; margin-left: 4px; border-radius: 50%; vertical-align: 1px; background: currentColor; opacity: .25; } .left i.on { opacity: 1; }
+#b-roll { position: relative; } .left { position: absolute; right: 16px; top: 50%; translate: 0 -50%; } .left i { display: inline-block; width: 9px; height: 9px; margin-left: 4px; border-radius: 50%; vertical-align: 1px; background: currentColor; opacity: .25; } .left i.on { opacity: 1; }
 
 /* ---------- five of a kind ---------- */
 #banner { position: fixed; inset: 0; z-index: 700; display: none; align-content: center; justify-items: center; gap: 12px; pointer-events: none; }
@@ -13579,13 +13585,15 @@ var Room = (function () {
      solo: {                              // playing without friends
        fields: [{k: 'level', label: 'Level', opts: [['easy', 'Easy'], …], def: 'medium'}],
                                           // seg: a few short options; or {type: 'select'}; {half: true} pairs two
-                                          // up; {when: function (values) -> bool} shows it only sometimes
+                                          // up; {when: function (values) -> bool} greys it out at other times; neighbours with
+                                          // the same label share one place
        ready: Promise,                    // optional: something still loading
        start: function (values) {},       // begin; call ui.play('solo', …) once the board is up
        saved: function () {},             // -> null, or {title, note} for the card on the home screen
        resume: function () {}
      },
      friends: {…},                        // see lobby.js
+     touch: '.spot',                      // optional: things to tap that aren't <button>s, so they tick on iPhone
      menu: function () {},                // -> extra menu items: [{label, note, go}]
      leave: function () {}                // going home: stop the board. Solo games stay saved.
    });
@@ -13600,6 +13608,7 @@ var Room = (function () {
    ui.ask(title, text, yes, go)           are you sure?
    ui.toast(text)  ui.cue(text)           cue() is the big "Your turn", with a sound and a buzz
    ui.sound(name)  ui.tone(…)             tap place deal turn win lose no; silent when muted
+   ui.buzz(ms or pattern)                 a vibration of its own; taps, turns, deals and wins have theirs
    ui.count(2, 'win') -> '2 wins'         ui.ordinal(3) -> '3rd'
    ui.el(tag, class, text)  ui.button(text, kind, go)  ui.avatar(name, n)  ui.strip(box, players, pick)
    ui.get(key) ui.set(key, value)         storage for this game */
@@ -13663,12 +13672,52 @@ function Shell(o) {
     lose: function () { [440, 370, 311].forEach(function (f, i) { ui.tone(f, 0.3, i * 0.15, 'sine', 0.1); }); },
     no: function () { ui.tone(196, 0.16, 0, 'square', 0.04); }
   };
-  ui.sound = function (n) { if (SOUND[n]) SOUND[n](); };
+  var BUZZ = { deal: [10, 60, 10], turn: 60, win: [40, 60, 40, 60, 120] };
+  ui.sound = function (n) { if (SOUND[n]) SOUND[n](); if (BUZZ[n]) ui.buzz(BUZZ[n]); };
+
+  /* ---------- touch you can feel ----------
+     Android can vibrate whenever we like. An iPhone only gives the tick of its own on/off
+     switch, and only to a finger, so every button there has an invisible switch lying over
+     it. Before iOS 26.5 a page could also flip one itself: ui.buzz tries, for "Your turn". */
+  var FINGER = matchMedia('(pointer: coarse)').matches, SWITCH = FINGER && !navigator.vibrate && 'switch' in document.createElement('input'), FELT = 'button:not(.chip)' + (o.touch ? ', ' + o.touch : ''), felt = 0, flip = null, press = 0;
+  ui.feels = function () { return SWITCH || (FINGER && !!navigator.vibrate); };
+  ui.still = function () { return !!ui.shared('still'); };
+  ui.buzz = function (p) {
+    if (ui.still()) return;
+    if (navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} else if (flip && Date.now() - felt > 250) flip.click();
+  };
+  function lay(b) {
+    if (!b.isConnected || b.querySelector('.press')) return;
+    var i = ui.el('input', 'press'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; i.setAttribute('aria-hidden', 'true');
+    if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
+    i.addEventListener('click', function (e) { // a switch can report one tap twice: the second comes with no new press
+      var t = Date.now(); if (i.press === press && t - i.at < 600) { e.stopImmediatePropagation(); e.preventDefault(); } else { i.press = press; i.at = t; }
+    });
+    b.appendChild(i);
+  }
+  function feel() {
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest(FELT), t = Date.now();
+      if (!b) return;
+      felt = t; if (!SWITCH) ui.buzz(8);
+    }, true);
+    if (!SWITCH) return;
+    document.addEventListener('pointerdown', function () { press++; }, true);
+    flip = ui.el('label', 'flip'); lay(document.body.appendChild(flip)); flip.setAttribute('aria-hidden', 'true'); flip.onclick = function (e) { e.stopPropagation(); };
+    document.body.classList.toggle('still', ui.still());
+    document.querySelectorAll(FELT).forEach(lay);
+    new MutationObserver(function (list) {
+      list.forEach(function (m) {
+        var up = m.target.closest(FELT); if (up) lay(up); // its words changed, taking the switch with them
+        m.addedNodes.forEach(function (n) { if (n.nodeType !== 1) return; if (n.matches(FELT)) lay(n); n.querySelectorAll(FELT).forEach(lay); });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
 
   /* ---------- messages ---------- */
   function flash(id, text, ms) { var e = $(id); e.textContent = text; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(timers[id]); timers[id] = setTimeout(function () { e.classList.remove('on'); }, ms); }
   ui.toast = function (t) { flash('#toast', t, 2400); };
-  ui.cue = function (t) { flash('#cue', t || 'Your turn', 1300); ui.sound('turn'); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} };
+  ui.cue = function (t) { flash('#cue', t || 'Your turn', 1300); ui.sound('turn'); };
 
   /* ---------- sheets ---------- */
   /* opts.stay: can't be dismissed by tapping outside. opts.name: what ui.showing says. */
@@ -13705,11 +13754,15 @@ function Shell(o) {
     fields.forEach(function (x) { if (!x.opts.some(function (q) { return q[0] === v[x.k]; })) v[x.k] = x.def !== undefined ? x.def : x.opts[0][0]; });
     function live() { return fields.filter(function (x) { return !x.when || x.when(v); }); }
     function draw() {
-      var ks = live().map(function (x) { return x.k; }).join();
+      var on = live(), ks = on.map(function (x) { return x.k; }).join();
       if (ks === shown) return;
       shown = ks; f.textContent = '';
       var pair = null;
-      live().forEach(function (x) {
+      // every question keeps its place, whether or not it applies, so none of them jumps when you answer another
+      fields.filter(function (x, i) {
+        var same = fields.filter(function (y) { return y.label === x.label; });
+        return x === (same.filter(function (y) { return on.indexOf(y) >= 0; })[0] || same[0]);
+      }).forEach(function (x) {
         var l = ui.el(x.type === 'select' ? 'label' : 'div', 'f', x.label), into = f;
         if (x.half) { if (!pair) { pair = ui.el('div', 'pair'); f.appendChild(pair); } into = pair; } else pair = null;
         if (x.type === 'select') {
@@ -13725,6 +13778,7 @@ function Shell(o) {
           });
           l.appendChild(g);
         }
+        if (on.indexOf(x) < 0) { l.classList.add('off'); l.querySelectorAll('button, select').forEach(function (e) { e.disabled = true; }); }
         into.appendChild(l);
       });
     }
@@ -13787,7 +13841,9 @@ function Shell(o) {
       if (friends) item('Invite friends', '', function () { ui.lobby.invite(); });
       (o.menu ? o.menu() : []).forEach(function (x) { if (x) item(x.label, x.note, x.go, x.danger ? 'danger' : ''); });
       item('How to play', '', ui.rules);
-      var m = item('Sound', ui.muted() ? 'Off' : 'On', function () { ui.shared('muted', !ui.muted()); m.lastChild.textContent = ui.muted() ? 'Off' : 'On'; ui.sound('tap'); });
+      var toggle = function (label, off, set) { var b = item(label, off() ? 'Off' : 'On', function () { set(!off()); b.querySelector('small').textContent = off() ? 'Off' : 'On'; }); };
+      toggle('Sound', ui.muted, function (v) { ui.shared('muted', v); ui.sound('tap'); });
+      if (ui.feels()) toggle('Vibration', ui.still, function (v) { ui.shared('still', v); document.body.classList.toggle('still', v); ui.buzz(30); });
       item('Refresh app', '', null).setAttribute('data-refresh', ''); // handled in pwa.js
       if (friends) item('Leave game', '', function () { ui.lobby.leave(); }, 'danger'); else item('New game', '', ui.setup);
       s.append(box, ui.button('Back to the game', '', ui.close));
@@ -13833,7 +13889,7 @@ function Shell(o) {
     veil = ui.el('div', 'veil'); sheet = ui.el('div', 'sheet'); sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.tabIndex = -1; veil.appendChild(sheet);
     veil.addEventListener('click', function (e) { if (e.target === veil && now && !now.stay) ui.close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && now && !now.stay) ui.close(); });
-    var c = ui.el('div'), t = ui.el('div'); c.id = 'cue'; t.id = 'toast'; c.setAttribute('role', 'status'); t.setAttribute('role', 'status'); document.body.append(veil, c, t);
+    var c = ui.el('div'), t = ui.el('div'); c.id = 'cue'; t.id = 'toast'; c.setAttribute('role', 'status'); t.setAttribute('role', 'status'); document.body.append(veil, c, t); feel();
     if (o.friends) ui.lobby = Lobby(ui, Object.assign({ game: o.game, title: o.title }, o.friends));
   })();
   ui.boot = function () {
@@ -13999,7 +14055,7 @@ function Lobby(ui, o) {
           d.append(box, el('div', 'code-big', pretty(r.code)), sh);
           if (o.extra) o.extra(d, r);
         }
-        var ul = el('ul', 'people');
+        var ul = el('ul', 'people' + (o.max > 2 ? ' many' : '')); ul.id = 'invite';
         ps.forEach(function (x, i) { var li = el('li', x.here ? '' : 'away'); li.append(ui.avatar(x.name, i), document.createTextNode(x.name), el('small', '', x.me ? 'You' : x.here ? '' : 'Away')); ul.appendChild(li); });
         d.append(ul, el('p', '', ph === 'watching' ? 'A game is already under way. You’ll be in the next one.' : inGame && ph === 'playing' ? say(o.late) || 'Anyone who joins now plays in the next game.' :
           here.length < 2 ? (!r.connected() && !r.relays() ? 'Connecting…' : 'Waiting for someone to join…') : here.length > o.max ? o.max + ' can play at once. Anyone who sits out goes first next time.' : 'Anyone can start once everyone’s here.'));
@@ -14039,7 +14095,7 @@ function Lobby(ui, o) {
     if (w && (w.away || w.canSkip)) t = w.text || w.name + (w.left ? ' has left' : w.away ? ' is away' : ' is taking a while'); else if (on && !r.connected()) t = 'Reconnecting…';
     var k = t + '|' + !!(w && w.canSkip);
     if (b.dataset.k === k) return;
-    b.dataset.k = k; b.textContent = t;
+    b.dataset.k = k; b.textContent = ''; if (t) b.append(el('span', '', t)); b.previousSibling.classList.toggle('told', !!t);
     if (w && w.canSkip) b.appendChild(button(w.verb || 'Skip their turn', 'small', function () { r.skip(); }));
   }
 
@@ -14467,7 +14523,6 @@ function Lobby(ui, o) {
   /* ---------- sound ---------- */
   function rattle(secs) { for (var t = 0; t < secs; t += 0.05) ui.noise(0.04, t + Math.random() * 0.03, 1500 + Math.random() * 900, 0.3); }
   function fanfare() { [523, 659, 784, 1047, 784, 1047, 1319].forEach(function (f, i) { ui.tone(f, 0.24, i * 0.11, 'triangle', 0.13); }); }
-  function buzz(x) { if (navigator.vibrate) try { navigator.vibrate(x); } catch (e) {} }
 
   /* ---------- the card ---------- */
   var AT = [[3, 3], [6, 6], [9, 9], [9, 3], [3, 9], [3, 6], [9, 6]], PIPS = [[1], [0, 2], [0, 1, 2], [0, 2, 3, 4], [0, 1, 2, 3, 4], [0, 2, 3, 4, 5, 6]];
@@ -14519,7 +14574,7 @@ function Lobby(ui, o) {
     $('roll-label').textContent = over() ? 'Results' : t !== M.me ? M.names[t] + '’s turn' : !M.S.rolls ? 'Roll' : n && !M.held.every(Boolean) ? 'Roll again' : 'Pick a box';
     pips.hidden = over() || t !== M.me || !n;
     Array.from(pips.children).forEach(function (x, i) { x.className = i < n ? 'on' : ''; });
-    $('b-undo').hidden = !(M.undo && mine());
+    $('b-undo').hidden = !alone(); $('b-undo').disabled = !(M.undo && mine()); // always there, so Roll keeps its place
   }
   function draw() { drawTop(); drawStrip(); drawCard(); drawDice(); drawButtons(); }
   function hint(text, bold) { var h = $('hint'); h.textContent = ''; if (bold) h.append(el('b', '', bold), ' '); h.append(text); }
@@ -14536,7 +14591,7 @@ function Lobby(ui, o) {
       d.style.setProperty('--dy', (-10 - r() * 14).toFixed(1) + 'px'); d.style.setProperty('--spin', (0.24 + r() * 0.14).toFixed(2) + 's');
       d.classList.add('rolling');
     });
-    if (going) { rattle(ms / 1000); buzz([20, 30, 20]); }
+    if (going) { rattle(ms / 1000); ui.buzz([20, 30, 20]); }
     throwing = setInterval(function () {
       var t = Date.now() - t0;
       dice.forEach(function (d, k) {
@@ -14552,7 +14607,7 @@ function Lobby(ui, o) {
   /* ---------- my turn ---------- */
   function hold(i) {
     if (!canHold()) return;
-    M.held[i] = !M.held[i]; ui.sound('tap'); buzz(8);
+    M.held[i] = !M.held[i]; ui.sound('tap');
     drawDice(); drawButtons(); save();
   }
   function roll() {
@@ -14574,11 +14629,11 @@ function Lobby(ui, o) {
     var o = Y.options(M.S.p[M.me].scores, M.S.dice).meta, n = 3 - M.S.rolls, cheer = M.cheered !== M.count, plus = o.bonus ? '+100 bonus. ' : '';
     M.cheered = M.count;
     if (!Y.isYahtzee(M.S.dice)) return hint(n ? 'Hold dice and roll again, or pick a box.' : 'No rolls left. Pick a box.');
-    if (cheer) { banner(!o.joker ? '' : o.bonus ? '100-point bonus' : 'No bonus: the Yahtzee box is 0'); buzz([40, 60, 40, 60, 120]); }
+    if (cheer) { banner(!o.joker ? '' : o.bonus ? '100-point bonus' : 'No bonus: the Yahtzee box is 0'); ui.buzz([40, 60, 40, 60, 120]); }
     if (!o.joker) hint('Pick the Yahtzee box for 50.', 'Yahtzee!');
     else if (o.forcedUpper) hint(plus + 'It has to go in ' + Y.LABELS[o.forcedUpper] + '.', 'Yahtzee!');
-    else if (o.mustZeroUpper) hint(plus + 'Only a zero in an upper box is left.', 'Yahtzee!');
-    else hint(plus + 'Take any lower box at full value.', 'Yahtzee!');
+    else if (o.mustZeroUpper) hint(plus + 'Only upper zeros are left.', 'Yahtzee!');
+    else hint(plus + 'Take any lower box.', 'Yahtzee!');
   }
 
   /* ---------- acting out the moves ---------- */
@@ -14750,6 +14805,7 @@ function Lobby(ui, o) {
       resume: function () { var c = saved(); if (!c) return; c.kind = 'solo'; c.base = c.S; match(c); ui.play('solo'); pump(); }
     },
     friends: { max: 6, rules: Rules, onPlay: sync, onChange: function (r) { if (M && M.room === r) sync(r); } },
+    touch: '.spot, .box.open',
     menu: function () { var s = stats(); return [{ label: 'Statistics', note: s.best ? 'Best ' + s.best : '', go: statistics }]; },
     leave: endMatch
   });

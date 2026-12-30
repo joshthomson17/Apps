@@ -29,7 +29,6 @@
   /* ---------- sound ---------- */
   function rattle(secs) { for (var t = 0; t < secs; t += 0.05) ui.noise(0.04, t + Math.random() * 0.03, 1500 + Math.random() * 900, 0.3); }
   function fanfare() { [523, 659, 784, 1047, 784, 1047, 1319].forEach(function (f, i) { ui.tone(f, 0.24, i * 0.11, 'triangle', 0.13); }); }
-  function buzz(x) { if (navigator.vibrate) try { navigator.vibrate(x); } catch (e) {} }
 
   /* ---------- the card ---------- */
   var AT = [[3, 3], [6, 6], [9, 9], [9, 3], [3, 9], [3, 6], [9, 6]], PIPS = [[1], [0, 2], [0, 1, 2], [0, 2, 3, 4], [0, 1, 2, 3, 4], [0, 2, 3, 4, 5, 6]];
@@ -81,7 +80,7 @@
     $('roll-label').textContent = over() ? 'Results' : t !== M.me ? M.names[t] + '’s turn' : !M.S.rolls ? 'Roll' : n && !M.held.every(Boolean) ? 'Roll again' : 'Pick a box';
     pips.hidden = over() || t !== M.me || !n;
     Array.from(pips.children).forEach(function (x, i) { x.className = i < n ? 'on' : ''; });
-    $('b-undo').hidden = !(M.undo && mine());
+    $('b-undo').hidden = !alone(); $('b-undo').disabled = !(M.undo && mine()); // always there, so Roll keeps its place
   }
   function draw() { drawTop(); drawStrip(); drawCard(); drawDice(); drawButtons(); }
   function hint(text, bold) { var h = $('hint'); h.textContent = ''; if (bold) h.append(el('b', '', bold), ' '); h.append(text); }
@@ -98,7 +97,7 @@
       d.style.setProperty('--dy', (-10 - r() * 14).toFixed(1) + 'px'); d.style.setProperty('--spin', (0.24 + r() * 0.14).toFixed(2) + 's');
       d.classList.add('rolling');
     });
-    if (going) { rattle(ms / 1000); buzz([20, 30, 20]); }
+    if (going) { rattle(ms / 1000); ui.buzz([20, 30, 20]); }
     throwing = setInterval(function () {
       var t = Date.now() - t0;
       dice.forEach(function (d, k) {
@@ -114,7 +113,7 @@
   /* ---------- my turn ---------- */
   function hold(i) {
     if (!canHold()) return;
-    M.held[i] = !M.held[i]; ui.sound('tap'); buzz(8);
+    M.held[i] = !M.held[i]; ui.sound('tap');
     drawDice(); drawButtons(); save();
   }
   function roll() {
@@ -136,11 +135,11 @@
     var o = Y.options(M.S.p[M.me].scores, M.S.dice).meta, n = 3 - M.S.rolls, cheer = M.cheered !== M.count, plus = o.bonus ? '+100 bonus. ' : '';
     M.cheered = M.count;
     if (!Y.isYahtzee(M.S.dice)) return hint(n ? 'Hold dice and roll again, or pick a box.' : 'No rolls left. Pick a box.');
-    if (cheer) { banner(!o.joker ? '' : o.bonus ? '100-point bonus' : 'No bonus: the Yahtzee box is 0'); buzz([40, 60, 40, 60, 120]); }
+    if (cheer) { banner(!o.joker ? '' : o.bonus ? '100-point bonus' : 'No bonus: the Yahtzee box is 0'); ui.buzz([40, 60, 40, 60, 120]); }
     if (!o.joker) hint('Pick the Yahtzee box for 50.', 'Yahtzee!');
     else if (o.forcedUpper) hint(plus + 'It has to go in ' + Y.LABELS[o.forcedUpper] + '.', 'Yahtzee!');
-    else if (o.mustZeroUpper) hint(plus + 'Only a zero in an upper box is left.', 'Yahtzee!');
-    else hint(plus + 'Take any lower box at full value.', 'Yahtzee!');
+    else if (o.mustZeroUpper) hint(plus + 'Only upper zeros are left.', 'Yahtzee!');
+    else hint(plus + 'Take any lower box.', 'Yahtzee!');
   }
 
   /* ---------- acting out the moves ---------- */
@@ -312,6 +311,7 @@
       resume: function () { var c = saved(); if (!c) return; c.kind = 'solo'; c.base = c.S; match(c); ui.play('solo'); pump(); }
     },
     friends: { max: 6, rules: Rules, onPlay: sync, onChange: function (r) { if (M && M.room === r) sync(r); } },
+    touch: '.spot, .box.open',
     menu: function () { var s = stats(); return [{ label: 'Statistics', note: s.best ? 'Best ' + s.best : '', go: statistics }]; },
     leave: endMatch
   });

@@ -65,8 +65,9 @@ input { user-select: text; -webkit-user-select: text; }
 .top > button { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--cream); }
 .top > button:active { background: rgba(247,237,216,.12); } .top svg { width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .top .t { text-align: center; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .top .t small { font-weight: 500; font-size: 13.5px; color: var(--dim); } .top .t small::before { content: "·"; margin: 0 6px; }
-.bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 36px; padding: 4px 12px; font-size: 14px; color: var(--warn); } .bar:empty { display: none; }
-.bar .btn.small { min-height: 32px; padding: 4px 13px; font-size: 13.5px; }
+/* a notice stands in for the title, so nothing below has to make room for it */
+.bar { position: absolute; left: 54px; right: 54px; top: var(--st); height: var(--top); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; line-height: 1.2; text-align: center; color: var(--warn); } .top.told .t { visibility: hidden; } .bar:empty { display: none; }
+.bar .btn.small { flex: none; min-height: 34px; padding: 4px 13px; font-size: 13.5px; }
 
 /* who's playing, for games that show a strip of scores */
 .strip { flex: none; display: flex; gap: 7px; padding: 2px 10px 6px; }
@@ -82,7 +83,7 @@ input { user-select: text; -webkit-user-select: text; }
 .sheet { width: 100%; max-width: 460px; max-height: calc(100% - var(--st) - 14px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 22px 20px calc(20px + var(--sb)); border-radius: 22px 22px 0 0; color: var(--ink); background: var(--paper);
   box-shadow: 0 -10px 40px rgba(0,0,0,.4); transform: translateY(26px); transition: transform .22s cubic-bezier(.2,.8,.3,1); outline: 0; }
 .veil.on .sheet { transform: none; }
-@media (min-width: 600px) { .veil { align-items: center; } .sheet { border-radius: 22px; padding-bottom: 20px; } }
+@media (min-width: 600px) { .veil { padding-bottom: 9vh; } .sheet { /* still stood on its bottom edge: its buttons stay put as the words change */ border-radius: 22px; padding-bottom: 20px; } }
 .sheet h2 { font: 700 25px/1.2 var(--serif); } .sheet h3 { font: 700 17px/1.3 var(--sans); margin: 16px 0 4px; }
 .sheet p { margin: 6px 0 0; color: var(--ink-2); } .sheet .mid { text-align: center; }
 .sheet .btn { margin-top: 10px; } .sheet h2 + .btn, .sheet p + .btn, .sheet .form + .btn { margin-top: 18px; } .sheet .row { margin-top: 10px; } .sheet .row .btn { margin-top: 0; }
@@ -91,6 +92,7 @@ input { user-select: text; -webkit-user-select: text; }
 .f { display: block; margin-top: 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
 .f .in, .f select { display: block; width: 100%; height: 50px; margin-top: 5px; padding: 0 14px; border: 1.5px solid var(--paper-3); border-radius: 13px; background: #fff; color: var(--ink); font-size: 17px; font-weight: 600; }
 .f .in.code { text-align: center; letter-spacing: .1em; text-transform: uppercase; }
+.f { transition: opacity .15s; } .f.off { opacity: .32; }
 .err { min-height: 20px; margin-top: 6px; font-size: 14px; color: var(--red); }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-top: 5px; padding: 4px; border-radius: 13px; background: var(--paper-2); }
 .seg button { min-height: 42px; padding: 4px; border-radius: 10px; font-size: 15px; font-weight: 700; color: var(--ink-2); } .seg [aria-pressed=true] { background: var(--green); color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
@@ -102,9 +104,13 @@ input { user-select: text; -webkit-user-select: text; }
 /* friends */
 .qr { display: block; width: min(62vw, 230px); margin: 14px auto 8px; padding: 12px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1.5px var(--paper-2); } .qr svg { display: block; width: 100%; height: auto; }
 .code-big { text-align: center; font: 800 25px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .06em; user-select: text; -webkit-user-select: text; }
-.people { list-style: none; margin: 14px 0 2px; } .people:has(li:nth-child(5)) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; } /* long lists sit side by side, so Start game stays in view */ .people li { display: flex; align-items: center; gap: 11px; padding: 6px 2px; font-weight: 600; } .people small { margin-left: auto; font-weight: 500; color: var(--ink-2); } .people .away { opacity: .5; }
+.people { list-style: none; margin: 14px 0 2px; } .people.many { display: grid; grid-template-columns: 1fr 1fr; align-content: start; column-gap: 16px; } #invite { min-height: 92px; } @media (max-width: 359px) { #invite + p { min-height: 46px; } } /* room for four from the start: nothing moves as they join */ .people li { display: flex; align-items: center; gap: 11px; padding: 6px 2px; font-weight: 600; } .people small { margin-left: auto; font-weight: 500; color: var(--ink-2); } .people .away { opacity: .5; }
 .scan { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; margin-top: 12px; border-radius: 16px; background: #10231b; }
 .spin { width: 34px; height: 34px; margin: 20px auto 6px; border-radius: 50%; border: 3px solid var(--paper-3); border-top-color: var(--green); animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(1turn); } }
+
+/* on iPhone, the switch lying over each button that makes it tick */
+.press { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 1; cursor: inherit; -webkit-tap-highlight-color: transparent; }
+:disabled > .press, .still .press { display: none; } .flip { position: fixed; left: -99px; top: 0; width: 51px; height: 31px; pointer-events: none; }
 
 /* results */
 .cup { text-align: center; font-size: 50px; line-height: 1.15; }

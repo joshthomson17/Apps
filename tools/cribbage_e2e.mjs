@@ -24,14 +24,14 @@ async function toss(x) { await sleep(900); for (const i of [1, 4]) await x.pg.cl
 async function reload(x) { const was = await table(x); await x.pg.reload(); await x.pg.waitForSelector('#game.on'); await t.until(async () => (await table(x)) === was, 5000, x.n + '’s table after a reload'); }
 
 // Tap whatever the table is asking for, on the real page. False when there is nothing to do.
-const act = (x) => x.pg.evaluate(() => {
+const act = (x, stop) => x.pg.evaluate((stop) => {
   const q = (s) => document.querySelector(s);
-  if (q('.veil.on')) { if (q('#next-up')) return false; q('.sheet .btn').click(); return true; }
+  if (q('.veil.on')) { if (q('#next-up') || (stop && q('.sheet').textContent.includes(stop))) return false; q('.sheet .btn').click(); return true; }
   if (!q('#say.you')) return false;
   if (/Pick two/.test(q('#say').textContent)) { q('#hand .card:not(.sel)').click(); if (!q('#say .btn')) q('#hand .card:last-child').click(); }
   if (q('#say .btn')) { q('#say .btn').click(); return true; }
   const c = q('#hand .card:not(:disabled)'); if (c) c.click(); return !!c;
-});
+}, stop);
 async function play(who, done, what, ms = 90000) {
   const end = Date.now() + ms;
   while (!(await done())) { assert(Date.now() < end, 'timed out: ' + what); let any = false; for (const x of who) any = (await act(x)) || any; if (!any) await sleep(25); }
@@ -81,7 +81,7 @@ t.log('ok reloads, going home and 25 seconds away lose nothing');
 
 /* ---------- the show, each at their own pace ---------- */
 const showing = async (x) => /The show/.test(await sheet(x));
-for (let k = 0; !((await showing(ana)) && (await showing(ben))); k++) { assert(k < 600, 'no show'); for (const x of both) if (!(await showing(x))) await act(x); await sleep(25); } await shot(ben, 'show');
+for (let k = 0; !((await showing(ana)) && (await showing(ben))); k++) { assert(k < 600, 'no show'); for (const x of both) await act(x, 'The show'); await sleep(25); } await shot(ben, 'show');
 await press(ben, 'Continue'); assert.match(await sheet(ben), /2 of 3/);
 await play([ana], async () => (await cards(ana)) === 4 && /Round 2/.test(await top(ana)), 'Ana to discard in round 2');
 assert.match(await sheet(ben), /2 of 3/, 'Ana pulled Ben out of the show'); assert.match(await top(ben), /Round 1/);

@@ -19,7 +19,7 @@ const vis = (x, sel) => x.pg.locator(sel).isVisible();
 const text = (x, sel) => x.pg.locator(sel).innerText();
 const press = (x, name) => x.pg.locator('.sheet').getByRole('button', { name, exact: true }).click(); // on a sheet
 const shut = (x) => x.pg.waitForFunction(() => !document.querySelector('.veil.on'));
-const phone = async (n, vp) => { const x = await t.add(n, vp); await x.pg.addInitScript(() => { window.buzzed = 0; navigator.vibrate = () => ++window.buzzed; }); return x; };
+const phone = async (n, vp) => { const x = await t.add(n, vp); await x.pg.addInitScript(() => { window.buzzed = 0; navigator.vibrate = (x) => { window.buzzed += x === 60; }; }); return x; };
 const history = async (x) => { await x.pg.click('#b-menu'); await x.pg.getByRole('button', { name: /^Move history/ }).click(); const l = await x.pg.$$eval('.sheet .log div', (e) => e.map((q) => q.textContent)); await sleep(250); return l; }; // newest first
 const same = async (xs) => { const l = await Promise.all(xs.map(look)); return l.every((s) => s.all && s.head === l[0].head && s.all === l[0].all) && l[0]; };
 const settled = (xs, len, what) => t.until(async () => { const s = await same(xs); return s && s.len >= len; }, 20000, what);

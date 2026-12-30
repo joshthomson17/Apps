@@ -8,10 +8,10 @@
 .felt::after { content: ""; position: absolute; inset: 14px; border-radius: inherit; border: 1px solid rgba(230,189,102,.22); }
 .centre { position: absolute; left: 0; right: 0; top: 39%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .centre > * { pointer-events: auto; }
-#pot { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; min-height: 30px; padding: 3px 14px 3px 8px; border-radius: 99px; background: rgba(0,0,0,.3); }
+#pot { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; min-width: 130px; min-height: 30px; padding: 3px 14px 3px 10px; border-radius: 99px; background: rgba(0,0,0,.3); }
 #board { display: flex; gap: 5px; min-height: calc(var(--cw) * 1.42); }
 #board .slot { width: var(--cw); height: calc(var(--cw) * 1.42); border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(247,237,216,.13); }
-#say { min-height: 44px; max-width: 74%; text-align: center; font-size: 16px; font-weight: 600; text-wrap: balance; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#say { height: 44px; width: 74%; text-align: center; font-size: 16px; font-weight: 600; text-wrap: balance; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
 #say small { font-weight: 400; color: var(--dim); font-size: 14px; }
 #say.win { color: var(--gold-hi); }
 .riffle { display: flex; --w: 26px; margin-bottom: 6px; } .riffle .card { margin: 0 -7px; animation: riffle .7s ease-in-out infinite alternate; } .riffle .card:nth-child(2) { animation-delay: -.35s; } .riffle .card:nth-child(3) { animation-delay: -.7s; }
@@ -20,7 +20,7 @@
 /* chips */
 .pchip { display: block; width: 17px; height: 17px; border-radius: 50%; flex: none; box-shadow: 0 2px 0 rgba(0,0,0,.45), 0 2px 4px rgba(0,0,0,.35);
   background: radial-gradient(circle, rgba(255,255,255,.2) 0 24%, transparent 25% 44%, rgba(255,255,255,.55) 45% 51%, transparent 52%), repeating-conic-gradient(from 11deg, #fbf6ea 0 22deg, var(--c) 22deg 60deg); }
-.pchips { display: inline-flex; flex: none; } .pchips .pchip + .pchip { margin-left: -11px; }
+.pchips { display: inline-flex; flex: none; } #pot .pchips { min-width: 47px; } .pchips .pchip + .pchip { margin-left: -11px; }
 #fx { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; }
 #fx > * { position: absolute; left: 0; top: 0; will-change: transform; } #fx .pchip { width: 23px; height: 23px; }
 
@@ -29,7 +29,7 @@
 .seat.out { opacity: .5; }
 .seat .cards { display: flex; height: 34px; margin-bottom: -9px; --w: 27px; }
 .seat .cards .card + .card { margin-left: -9px; }
-.seat .cards.show { --w: 40px; height: 57px; margin-bottom: -12px; z-index: 2; } .seat .cards.show .card + .card { margin-left: 2px; }
+.seat .cards.show { --w: 40px; height: 57px; margin: -20px 0 -12px; /* grows upwards: the seat itself stays put */ z-index: 2; } .seat .cards.show .card + .card { margin-left: 2px; }
 .av { position: relative; width: var(--av); height: var(--av); border-radius: 50%; display: grid; place-items: center; z-index: 1; box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 3px 8px rgba(0,0,0,.45); }
 .av .ava { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; font-size: 18px; }
 .ring { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); transform: rotate(-90deg); opacity: 0; transition: opacity .2s; }
@@ -55,21 +55,23 @@
 @keyframes pop { 0% { transform: scale(.3); opacity: 0; } 15% { transform: scale(1.15); opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-34px); opacity: 0; } }
 
 /* you */
-.mine { display: flex; align-items: flex-end; justify-content: center; gap: 14px; padding: 0 14px 6px; min-height: calc(var(--hw) * 1.42 + 8px); }
-#hole { display: flex; --w: var(--hw); }
+/* the space on the right is always kept for the bet slider, so your cards never shift when it comes */
+.mine { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin-right: 118px; padding: 0 0 6px 16px; height: calc(var(--hw) * 1.42 + 8px); }
+#hole { flex: none; display: flex; --w: var(--hw); width: calc(var(--hw) * 2 + 7px); }
 #hole .card:first-child { transform: rotate(-4deg); } #hole .card + .card { margin-left: 3px; transform: rotate(4deg) translateY(2px); }
 #hole.folded { opacity: .38; }
-#hint { flex: 0 1 130px; font-size: 14.5px; color: var(--dim); padding-bottom: 14px; } #hint b { display: block; color: var(--cream); font-size: 15.5px; line-height: 1.25; }
-#acts { padding: 4px 12px 12px; min-height: 74px; display: flex; flex-direction: column; justify-content: flex-end; gap: 9px; max-width: 620px; width: 100%; margin: 0 auto; }
-#acts .btn { padding-left: 4px; padding-right: 4px; font-size: 16px; white-space: nowrap; } #b-main { flex: 1.4; } /* room for Raise to 10,000 */
+#hint { flex: 0 1 130px; min-width: 0; align-self: flex-start; padding-top: calc(var(--hw) * .32); font-size: 14.5px; color: var(--dim); } #hint b { display: block; color: var(--cream); font-size: 15.5px; line-height: 1.25; }
+#acts { padding: 10px 12px 12px; height: 74px; max-width: 620px; width: 100%; margin: 0 auto; }
+#acts .btn { padding-left: 4px; padding-right: 4px; font-size: 16px; white-space: nowrap; }
+/* fold, call and raise have the same places whether you're choosing now or ahead */
+#acts .row, .plan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; } #acts .row > :nth-child(2):last-child, .plan > :nth-child(2):last-child { grid-column: span 2; }
 .row.new { pointer-events: none; }
-.plan { display: flex; gap: 8px; min-height: 52px; align-items: stretch; } .plan button:not(.react) { flex: 1; min-width: 0; border-radius: 14px; font-size: 15px; font-weight: 600; color: var(--dim); white-space: nowrap; box-shadow: inset 0 0 0 1.5px rgba(247,237,216,.16); }
-.plan button[aria-pressed="true"] { color: var(--gold-hi); background: rgba(230,189,102,.12); box-shadow: inset 0 0 0 1.5px var(--gold); } .plan .react { position: static; align-self: center; flex: none; }
-@media (max-width: 350px) { .plan { gap: 5px; } .plan button:not(.react) { font-size: 12.5px; } .plan .react { width: 38px; } }
-#acts .wait { position: relative; text-align: center; color: var(--dim); font-size: 15px; padding: 10px; min-height: 52px; display: grid; place-items: center; }
-.react { position: absolute; right: 0; top: 4px; width: 44px; height: 44px; border-radius: 12px; font-size: 22px; background: rgba(247,237,216,.07); } #acts .moods { display: flex; justify-content: space-between; padding: 0 6px; } .moods button { font-size: 28px; width: 48px; height: 48px; }
+.plan button { min-width: 0; min-height: 52px; border-radius: 14px; font-size: 15px; font-weight: 600; color: var(--dim); white-space: nowrap; box-shadow: inset 0 0 0 1.5px rgba(247,237,216,.16); }
+.plan button[aria-pressed="true"] { color: var(--gold-hi); background: rgba(230,189,102,.12); box-shadow: inset 0 0 0 1.5px var(--gold); }
+@media (max-width: 350px) { #acts .row, .plan { gap: 6px; } .plan button { font-size: 12.5px; } }
+#acts .wait { text-align: center; color: var(--dim); font-size: 15px; line-height: 1.25; padding: 0 10px; height: 52px; display: grid; place-items: center; }
+.react { position: absolute; right: 16px; bottom: 82px; width: 44px; height: 44px; border-radius: 12px; font-size: 22px; background: rgba(247,237,216,.07); } #acts .moods { height: 52px; align-items: center; display: flex; justify-content: space-between; padding: 0 6px; } .moods button { font-size: 28px; width: 48px; height: 48px; }
 #dock { position: relative; width: 100%; max-width: 620px; margin: 0 auto; }
-#dock.betting .mine { justify-content: flex-start; padding-left: 16px; margin-right: 118px; gap: 10px; } #dock.betting #hint { flex: 0 1 84px; }
 #bet { --f: 0; position: absolute; right: 12px; bottom: 76px; width: 106px; height: calc(var(--hw) * 1.42 + 86px); z-index: 6; display: none; padding: 8px; border-radius: 14px; background: rgba(6,31,23,.92); box-shadow: inset 0 0 0 1px rgba(247,237,216,.14), 0 8px 24px rgba(0,0,0,.4); }
 .betting #bet { display: block; animation: rise .22s ease-out; } @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
 #bet .amt { display: block; width: 100%; height: 32px; border: 0; border-radius: 9px; background: rgba(247,237,216,.1); color: var(--gold-hi); text-align: center; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
@@ -81,7 +83,7 @@
 #bet.held .thumb { scale: 1.15; } #bet.max .fill { background: linear-gradient(#ff9d7e, #c0392f); }
 #bet .marks { position: absolute; left: 6px; right: 54px; top: 46px; bottom: 6px; }
 #bet .marks button { position: absolute; left: 0; right: 0; bottom: calc((100% - 32px) * var(--at)); height: 32px; font-size: 12.5px; font-weight: 700; color: var(--dim); text-align: right; white-space: nowrap; } #bet .marks button:active { color: var(--gold-hi); }
-#clock { height: 4px; border-radius: 3px; background: rgba(247,237,216,.12); overflow: hidden; } #clock i { display: block; height: 100%; background: var(--gold); transform-origin: 0 0; } #clock.low i { background: var(--bad); }
+#clock { position: absolute; left: 12px; right: 12px; bottom: 67px; height: 4px; border-radius: 3px; background: rgba(247,237,216,.12); overflow: hidden; } #clock i { display: block; height: 100%; background: var(--gold); transform-origin: 0 0; } #clock.low i { background: var(--bad); }
 
 /* cards */
 .card { --h: calc(var(--w) * 1.42); position: relative; flex: none; width: var(--w); height: var(--h); border-radius: calc(var(--w) * .12); background: var(--card); color: var(--ink); font-family: Georgia, "Times New Roman", serif; box-shadow: 0 2px 7px rgba(0,0,0,.45), inset 0 0 0 1px rgba(0,0,0,.08); }
@@ -100,13 +102,13 @@
 @media (min-width: 760px) {
   :root { --cw: 72px; --hw: 88px; --av: 58px; }
   .area { max-width: 1120px; width: 100%; margin: 0 auto; } .centre { top: 48%; } .felt { inset: 9% 9% 12%; border-radius: 50% / 50%; }
-  .seat { width: 124px; margin-left: -62px; } .seat .cards { --w: 32px; height: 40px; } .seat .cards.show { --w: 52px; height: 74px; } .plate .nm { font-size: 14.5px; } .plate .st { font-size: 15px; }
+  .seat { width: 124px; margin-left: -62px; } .seat .cards { --w: 32px; height: 40px; } .seat .cards.show { --w: 52px; height: 74px; margin-top: -31px; } .plate .nm { font-size: 14.5px; } .plate .st { font-size: 15px; }
 }
 @media (max-height: 740px) { #bet { height: calc(var(--hw) * 1.42 + 42px); } }
-@media (max-height: 640px) { :root { --hw: 56px; --cw: 44px; --av: 38px; } #say { min-height: 34px; } }
+@media (max-height: 640px) { :root { --hw: 56px; --cw: 44px; --av: 38px; } #say { height: 34px; } }
 /* short phones: eight players still have to fit around the pot and the board */
 @media (max-height: 740px) and (max-width: 759px) {
-  :root { --hw: 64px; --cw: 44px; --av: 40px; } .centre { top: 40%; gap: 4px; } #pot { min-height: 26px; padding-top: 1px; padding-bottom: 1px; font-size: 16px; } #say { min-height: 40px; }
-  .seat .cards { height: 24px; } .plate { position: relative; z-index: 1; margin-top: -5px; padding-top: 1px; padding-bottom: 2px; line-height: 1.15; } .seat .tag { font-size: 12px; } .seat.inr .tag, .seat.inl .tag, .seat.me .tag { bottom: 42px; }
+  :root { --hw: 64px; --cw: 44px; --av: 40px; } .centre { top: 40%; gap: 4px; } #pot { min-height: 26px; padding-top: 1px; padding-bottom: 1px; font-size: 16px; } #say { height: 40px; }
+  .seat .cards { height: 24px; } .seat .cards.show { margin-top: -30px; } .plate { position: relative; z-index: 1; margin-top: -5px; padding-top: 1px; padding-bottom: 2px; line-height: 1.15; } .seat .tag { font-size: 12px; } .seat.inr .tag, .seat.inl .tag, .seat.me .tag { bottom: 42px; }
 }
 @media (max-height: 640px) and (max-width: 759px) { :root { --hw: 56px; --cw: 38px; --av: 36px; } #board { gap: 4px; } .plate .nm { font-size: 12px; } .plate .st { font-size: 12.5px; } #bet { height: calc(var(--hw) * 1.42 + 34px); } .centre { top: 42%; } }

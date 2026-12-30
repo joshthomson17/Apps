@@ -32,7 +32,7 @@ try {
     await press('Play solo'); await press('Start game'); await pg.waitForSelector('#game.on'); await same('top bar', '#b-home, #b-menu');
     await sleep(400); if (await pg.locator('.veil.on .sheet').count()) { await pg.locator('.sheet .btn').first().click(); await sleep(400); } // cribbage cuts for the deal
     await pg.click('#b-menu'); await sleep(300); const items = await pg.$$eval('.items button', (b) => b.map((e) => e.firstChild.textContent.trim())); seen.menu = seen.menu || {}; seen.menu[game] = items;
-    assert.deepEqual(items.filter((i) => /^(How to play|Sound|Refresh app|New game)$/.test(i)), ['How to play', 'Sound', 'Refresh app', 'New game']); assert.deepEqual(items.slice(-4), ['How to play', 'Sound', 'Refresh app', 'New game'], game + ' menu');
+    assert.deepEqual(items.filter((i) => /^(How to play|Sound|Refresh app|New game)$/.test(i)), ['How to play', 'Sound', 'Refresh app', 'New game']); assert.deepEqual(items.slice(-4), ['Sound', 'Vibration', 'Refresh app', 'New game'], game + ' menu');
     await same('menu frame', '.sheet h2, .sheet > .btn'); await press('Back to the game'); await sleep(250); await pg.click('#b-home'); await sleep(300); assert.equal(await pg.locator('.carry').count(), 1, game + ' offers to resume');
     console.log('ok', game, '· menu:', items.join(', '));
   }

@@ -20,6 +20,7 @@ python3 build.py             # rebuild every page
 node tools/icons.mjs         # redraw the icons from each game's src/art.svg
 node tools/shell_test.mjs    # the shared screens, driven by a toy game
 node tools/same_test.mjs     # holds every game to the same screens, words and places
+node tools/still_test.mjs    # plays every game and names anything that jumped
 node tools/room_test.cjs     # the shared friends game under bad networks
 node tools/pwa_test.mjs      # installing, refreshing and offline play, every game
 ```

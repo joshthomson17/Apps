@@ -45,7 +45,7 @@
     e.innerHTML = corner + '<em>' + suit + '</em>' + corner;
     return e;
   }
-  function backs(box, n) { while (box.children.length > n) box.lastChild.remove(); while (box.children.length < n) box.appendChild(card(null)); }
+  function backs(box, n) { while (box.children.length > n) box.firstChild.remove(); while (box.children.length < n) box.appendChild(card(null)); }
 
   /* ---------- the table ---------- */
   function draw(v) {
@@ -105,10 +105,10 @@
 
   // Every card played this round. A finished count stays in sight until the next one starts.
   function pile(peg, me) {
-    var box = $('#pile'), all = peg ? peg.history : [], first = 0, count = 0;
+    var box = $('#pile'), all = peg ? peg.history : [], first = 0, count = 0, starts = {};
     box.textContent = ''; box.className = peg && !peg.stack.length ? 'done' : '';
-    all.forEach(function (h, i) { count += Crib.valOf(h.c); if (count > 31) { first = i; count = Crib.valOf(h.c); } });
-    all.forEach(function (h, i) { box.appendChild(card(h.c)).className += (h.by === me ? '' : ' opp') + (i < first ? ' old' : '') + (i === all.length - 1 && all.length > played ? ' last' : ''); });
+    all.forEach(function (h, i) { count += Crib.valOf(h.c); if (count > 31) { starts[first = i] = 1; count = Crib.valOf(h.c); } });
+    all.forEach(function (h, i) { box.appendChild(card(h.c)).className += (h.by === me ? '' : ' opp') + (i < first ? ' old' : '') + (starts[i] ? ' fresh' : '') + (i === all.length - 1 && all.length > played ? ' last' : ''); });
     if (all.length > played) ui.sound('place');
     played = all.length;
   }
@@ -133,8 +133,10 @@
     var open = v.hand.map(function (c) { return choosing || (mine && v.peg.count + Crib.valOf(c) <= 31); }), k = JSON.stringify([v.hand, open, picked, mine]);
     if (!deal && box.dataset.k === k) return; // so that a redraw never swallows a tap
     if (deal) { dealt = v.game + ':' + v.round; ui.sound('deal'); }
-    box.dataset.k = k; box.textContent = ''; box.className = mine ? 'mine' : ''; box.style.setProperty('--n', Math.max(2, v.hand.length));
-    v.hand.forEach(function (c, i) {
+    box.dataset.k = k; box.textContent = ''; box.className = mine ? 'mine' : ''; var gone = v.phase === 'peg' ? v.peg.history.filter(function (h) { return h.by === v.you; }).map(function (h) { return h.c; }) : [], all = v.hand.concat(gone).sort(function (a, b) { return Crib.rankOf(a) - Crib.rankOf(b) || Crib.suitOf(a) - Crib.suitOf(b); });
+    box.style.setProperty('--n', Math.max(2, all.length));
+    all.forEach(function (c) {
+      var i = v.hand.indexOf(c); if (i < 0) return box.appendChild(ui.el('div', 'gap')); // a card I've played leaves its place empty, so the others stay put
       var b = card(c, 'button'), on = picked.indexOf(c) >= 0;
       b.type = 'button'; b.disabled = !open[i]; b.setAttribute('aria-label', Crib.nameOf(c));
       if (on) b.classList.add('sel'); if (choosing) b.setAttribute('aria-pressed', String(on));

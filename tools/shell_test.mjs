@@ -4,7 +4,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import assert from 'assert';
-import { phones, ROOT, sleep } from './phones.mjs';
+import { phones, iphone, ROOT, sleep } from './phones.mjs';
 const si = process.argv.indexOf('--shots'), shots = si > 0 ? process.argv[si + 1] : null, rd = (f) => readFileSync(join(ROOT, f), 'utf8');
 const TOY = `
 var Rules = { init: function (c, n) { return { n: n, t: 0, s: Array(n).fill(0), left: n * 2 }; }, turn: function (S) { return S.left ? S.t : -1; },
@@ -32,7 +32,7 @@ try {
   const a = await t.add('Ana'), z = await t.add('Ben'), c = await t.add('Cat'), d = await t.add('Dan');
   await a.pg.goto(t.url); await sleep(200); await t.shot(a, '1-home');
   // solo: setup is remembered, saved games come back after a refresh and from the home screen
-  await b(a, 'Play solo'); await sleep(300); await t.shot(a, '2-setup'); await b(a, 'Easy'); assert.equal(await a.pg.locator('.sheet select').count(), 1); await a.pg.selectOption('select[data-k=a]', '1'); await b(a, 'Start game');
+  await b(a, 'Play solo'); await sleep(300); await t.shot(a, '2-setup'); await b(a, 'Easy'); assert.equal(await a.pg.locator('.sheet select:enabled').count(), 1); assert.equal(await a.pg.locator('.sheet .f.off select').count(), 1, 'kept in place, greyed out'); await a.pg.selectOption('select[data-k=a]', '1'); await b(a, 'Start game');
   assert.deepEqual(await a.pg.evaluate(() => window.got), { level: 'e', a: 2 }); await a.pg.click('#roll'); await a.pg.reload(); assert(await vis(a, '#game')); await a.pg.click('#b-home'); await sleep(250); await t.shot(a, '3-home-saved');
   assert.match(await text(a, '.carry'), /2 rolls left/); await a.pg.reload(); assert(await vis(a, '#home')); await a.pg.click('.carry'); await a.pg.click('#b-menu'); await sleep(300); await t.shot(a, '4-menu'); await b(a, 'New game'); assert.match(await text(a, '.sheet'), /replaces/); assert.equal(await a.pg.getAttribute('.seg button', 'aria-pressed'), 'true');
   await b(a, 'Cancel'); await a.pg.click('#roll'); await a.pg.waitForSelector('.rank'); await b(a, 'Home'); assert.equal(await a.pg.locator('.carry').count(), 0); log('solo ok');
@@ -55,5 +55,15 @@ try {
   await t.until(() => a.pg.evaluate(() => ui.lobby.room.connected() > 0), 20000, 'reconnected'); await a.pg.click('#b-menu'); await b(a, 'Invite friends'); await a.pg.waitForSelector('.qr'); await b(a, 'Back to the game'); await a.pg.click('#b-menu'); await b(a, 'Leave game'); await sleep(250); await t.shot(a, '14-leave'); await b(a, 'Leave'); assert(await vis(a, '#home')); assert.equal(await a.pg.locator('.carry').count(), 0);
   await roll(ps.includes('Ben') ? [z, d] : [c, d], async () => await d.pg.getByText('Ana has left').isVisible() || await d.pg.isVisible('.rank')); await sleep(200); await t.shot(d, '15-left'); if (await vis(d, '.bar .btn')) await d.pg.click('.bar .btn');
   await d.pg.evaluate(() => { ui.muted() || ui.menu(); }); await d.pg.getByRole('button', { name: /^Sound/ }).click(); assert.equal(await d.pg.evaluate(() => ui.muted()), true);
+  // vibration: taps and turns on Android; on iPhone a switch over every button, wherever it came from
+  const feel = async (setup) => { const x = await t.add('Eve'); await x.ctx.addInitScript(setup); await x.pg.goto(t.url); await b(x, 'Play solo'); await b(x, 'Start game'); return x; };
+  const droid = await feel(() => { matchMedia = ((m) => (q) => /coarse/.test(q) ? { matches: true } : m(q))(matchMedia); window.buzz = []; navigator.vibrate = (p) => window.buzz.push(p); }); assert.deepEqual(await droid.pg.evaluate(() => { window.buzz = []; document.querySelector('#roll').click(); return [window.buzz, document.querySelectorAll('.press').length]; }), [[8], 0]);
+  await droid.pg.evaluate(() => { window.buzz = []; ui.cue(); }); assert.deepEqual(await droid.pg.evaluate(() => window.buzz), [60]); await droid.pg.click('#b-menu'); await droid.pg.getByRole('button', { name: /^Vibration/ }).click(); assert.match(await text(droid, '.items'), /VibrationOff/); await b(droid, 'Back to the game'); assert.deepEqual(await droid.pg.evaluate(() => { window.buzz = []; ui.cue(); document.querySelector('#roll').click(); return window.buzz; }), []);
+  const iph = await feel(iphone);
+  const bare = () => iph.pg.evaluate(() => [...document.querySelectorAll('button:not(.chip)')].filter((q) => q.querySelectorAll('.press').length !== 1).map((q) => q.outerHTML.slice(0, 80))); assert.deepEqual(await bare(), []);
+  await shut(iph); await sleep(300); const under = await iph.pg.evaluate(() => { const r = document.querySelector('#roll').getBoundingClientRect(); return document.elementFromPoint(r.left + 9, r.top + 20).className; }); assert.equal(under, 'press', 'the finger lands on the switch');
+  const n0 = await iph.pg.evaluate(() => ui.get('save').left); await iph.pg.click('#roll'); assert.equal(await iph.pg.evaluate(() => ui.get('save').left), n0 - 2, 'one tap, one go'); assert.equal(await iph.pg.evaluate(() => { const s = ui.get('save').left; const k = document.querySelector('#roll .press'); k.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); k.click(); k.click(); const v = ui.get('save'); return s - (v ? v.left : 0); }), 2, 'a second report of the same tap is ignored'); await iph.pg.evaluate(() => { document.querySelector('#roll').textContent = 'Roll!'; }); assert.deepEqual(await bare(), [], 'back after its words change');
+  await b(iph, 'Home'); await b(iph, 'Play solo'); await b(iph, 'Start game'); await shut(iph);
+  await iph.pg.click('#b-menu'); assert.deepEqual(await bare(), []); await iph.pg.getByRole('button', { name: /^Vibration/ }).click(); assert.equal(await iph.pg.isVisible('.items .press'), false); assert.equal(await iph.pg.evaluate(() => [...document.querySelectorAll('.items small')].some((q) => q.textContent === 'Off')), true); log('vibration ok');
   await t.done(); console.log('shell: ok');
 } catch (e) { console.log('FAIL', e.stack.slice(0, 900), t.errors); process.exit(1); }

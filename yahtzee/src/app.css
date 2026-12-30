@@ -48,7 +48,7 @@
 .die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: var(--die); height: var(--die); padding: calc(var(--die) * .15); border-radius: 18%; cursor: pointer; background: linear-gradient(150deg, #fff, var(--paper) 55%, var(--paper-2));
   box-shadow: 0 calc(var(--die) * .06) 0 var(--paper-3), 0 calc(var(--die) * .14) calc(var(--die) * .22) rgba(0,0,0,.4); transition: transform .18s, box-shadow .18s, opacity .2s; }
 .held .die { transform: translateY(-7px); box-shadow: 0 calc(var(--die) * .06) 0 var(--paper-3), 0 calc(var(--die) * .2) calc(var(--die) * .26) rgba(0,0,0,.45), 0 0 0 3px var(--gold); }
-.theirs .die { cursor: default; } .die[data-face="0"] { opacity: .5; }
+.theirs .die { cursor: default; } .theirs .press { display: none; } .die[data-face="0"] { opacity: .5; }
 .pip { width: 70%; height: 70%; place-self: center; border-radius: 50%; background: var(--ink); visibility: hidden; } /* TL TR ML C MR BL BR */
 .pip:nth-child(1) { grid-area: 1 / 1; } .pip:nth-child(2) { grid-area: 1 / 3; } .pip:nth-child(3) { grid-area: 2 / 1; } .pip:nth-child(4) { grid-area: 2 / 2; } .pip:nth-child(5) { grid-area: 2 / 3; } .pip:nth-child(6) { grid-area: 3 / 1; } .pip:nth-child(7) { grid-area: 3 / 3; }
 .die:is([data-face="1"], [data-face="3"], [data-face="5"]) .pip:nth-child(4), .die:is([data-face="2"], [data-face="3"], [data-face="4"], [data-face="5"], [data-face="6"]) .pip:is(:nth-child(1), :nth-child(7)),
@@ -62,9 +62,9 @@
 }
 .die.settle { animation: settle .34s cubic-bezier(.3,.7,.4,1); } .held .die.settle { animation: none; }
 @keyframes settle { 0% { transform: translateY(-15px) rotate(calc(var(--way, 1) * 14deg)); } 45% { transform: scale(1.05, .93); } 70% { transform: translateY(-4px) scale(.99, 1.02); } 100% { transform: none; } }
-#hint { min-height: 20px; margin: 11px 0 8px; font-size: 14px; line-height: 20px; color: var(--dim); } #hint b { color: var(--gold); }
+#hint { height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 11px 0 8px; font-size: 14px; line-height: 20px; color: var(--dim); } #hint b { color: var(--gold); }
 #b-undo { flex: 0 0 auto; width: auto; }
-.left { margin-left: 10px; } .left i { display: inline-block; width: 9px; height: 9px; margin-left: 4px; border-radius: 50%; vertical-align: 1px; background: currentColor; opacity: .25; } .left i.on { opacity: 1; }
+#b-roll { position: relative; } .left { position: absolute; right: 16px; top: 50%; translate: 0 -50%; } .left i { display: inline-block; width: 9px; height: 9px; margin-left: 4px; border-radius: 50%; vertical-align: 1px; background: currentColor; opacity: .25; } .left i.on { opacity: 1; }
 
 /* ---------- five of a kind ---------- */
 #banner { position: fixed; inset: 0; z-index: 700; display: none; align-content: center; justify-items: center; gap: 12px; pointer-events: none; }

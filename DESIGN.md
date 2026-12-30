@@ -35,11 +35,19 @@ the same lobby and shell.
 4. Starting shows the **invite**: QR code, code, share link, who's here. Joining is by camera,
    code or link. Anyone can press **Start game**.
 5. **During a game**: back arrow (your game or seat is kept), where we are, menu. The menu is
-   always Invite friends, this game's own items, How to play, Sound, Refresh app, then New game
-   or Leave game.
+   always Invite friends, this game's own items, How to play, Sound, Vibration (where the phone can),
+   Refresh app, then New game or Leave game.
 6. **Your turn** is always the same gold cue, sound and buzz. Someone going quiet is always the
    same line under the top bar.
 7. **Results**: who won, everyone ranked, **Play again**, see the board, Home.
+
+Every button ticks under your finger, and turns, deals and wins buzz. That comes with
+`shell.js`; a board only lists what it has to tap that isn't a `<button>`.
+
+Nothing jumps. A control keeps its place and size whatever else changes: something that comes and
+goes has its space kept, or is greyed out, or lies over the top. Notices such as “Ben is away”
+stand in for the title. A sheet stands on its bottom edge, so its buttons stay under your thumb.
+`node tools/still_test.mjs` plays every game and names anything that moved.
 
 A refresh always comes back to the same place.
 

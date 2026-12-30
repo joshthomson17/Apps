@@ -22,14 +22,14 @@ await p.goto(url); await p.evaluate(() => localStorage.setItem('yahtzee.stats.v1
 assert((await p.locator('#home .art svg').boundingBox()).height > 100, 'the picture on the home screen'); await shot('home');
 
 // On your own: undo, resume, statistics.
-await press('Play solo'); assert.equal(await p.locator('.seg').count(), 1, 'no level without opponents'); await shot('setup'); await press('3'); assert.equal(await p.locator('.seg').count(), 2); await shot('setup-computer'); await press('None'); await press('Start game');
+await press('Play solo'); assert.equal(await p.locator('.f:not(.off) .seg').count(), 1, 'no level without opponents'); await shot('setup'); await press('3'); assert.equal(await p.locator('.f:not(.off) .seg').count(), 2); await shot('setup-computer'); await press('None'); await press('Start game');
 await p.click('#b-roll'); await p.waitForSelector(box); assert.match(await text('.top .t'), /Round 1 of 13.*Best 90/s); const dice = () => p.$$eval('.die', (d) => d.map((e) => e.dataset.face).join('')), rolled = await dice();
 await sheetGone(); await p.click('.spot >> nth=2'); await p.reload(); await p.waitForSelector(box); assert.equal(await dice(), rolled, 'a refresh keeps the dice'); assert.equal(await p.locator('.held').count(), 1, 'and what was held'); await shot('solo-turn');
-await p.locator(box).first().click(); await p.waitForSelector('#b-undo'); assert.equal(await p.locator('.box.done').count(), 1); await shot('solo-undo');
-await p.click('#b-undo'); await p.waitForSelector(box); assert.equal(await p.locator('.box.done').count(), 0); assert.equal(await dice(), rolled); assert.equal(await p.locator('.held').count(), 1); assert(!await visible('#b-undo')); await p.locator(box).first().click();
+await p.locator(box).first().click(); await p.waitForSelector('#b-undo:enabled'); assert.equal(await p.locator('.box.done').count(), 1); await shot('solo-undo');
+await p.click('#b-undo'); await p.waitForSelector(box); assert.equal(await p.locator('.box.done').count(), 0); assert.equal(await dice(), rolled); assert.equal(await p.locator('.held').count(), 1); assert(!await visible('#b-undo:enabled')); await p.locator(box).first().click();
 assert(!await visible('#strip'));
-await p.reload(); assert(!await visible('#home'), 'a refresh goes straight back into the game'); assert.match(await text('.top .t'), /Round 2 of 13/); assert(await visible('#b-undo'));
-await p.keyboard.press('Space'); await p.waitForSelector(box); assert(!await visible('#b-undo'), 'too late to undo after rolling'); await p.keyboard.press('2'); assert(await visible('[data-i="1"].held'), 'keys work too');
+await p.reload(); assert(!await visible('#home'), 'a refresh goes straight back into the game'); assert.match(await text('.top .t'), /Round 2 of 13/); assert(await visible('#b-undo:enabled'));
+await p.keyboard.press('Space'); await p.waitForSelector(box); assert(!await visible('#b-undo:enabled'), 'too late to undo after rolling'); await p.keyboard.press('2'); assert(await visible('[data-i="1"].held'), 'keys work too');
 await p.click('#b-home'); assert.match(await text('.carry'), /On your own\s+Round 2 of 13/); await p.click('.carry'); assert.match(await text('.top .t'), /Round 2 of 13/);
 await until('.veil.on', 30000); const st = await stats(), score = st.recent[0]; assert.equal(st.games, 4); assert.equal(st.total, 240 + score); assert.equal(st.best, Math.max(90, score)); const kept = JSON.stringify(st);
 assert.equal(await text('.sheet h2'), score + ' points'); assert.match(await text('.sheet p'), score > 90 ? /^New best score!/ : /^Best 90\./); assert.match(await text('.sheet p'), new RegExp('average is ' + Math.round(st.total / 4))); await shot('results-alone');
@@ -40,10 +40,10 @@ await p.click('#b-home'); assert.equal(await p.locator('.carry').count(), 0); aw
 
 // Three hard opponents, with the network gone.
 await press('Play solo'); await press('3'); await press('Hard'); await press('Start game');
-assert.equal(await p.locator('.chip').count(), 4); assert(!await visible('#b-undo'));
+assert.equal(await p.locator('.chip').count(), 4); assert(!await visible('#b-undo:enabled'));
 await t.until(async () => { await tap(); return /Round 4 /.test(await text('.top .t')); }, 30000, 'round four');
 assert((await p.evaluate(() => window.buzzed)).some((x) => x === 60), 'a buzz when it is my turn');
-await p.waitForSelector(ready); const strip = () => p.$$eval('.chip', (e) => e.map((x) => x.textContent).join()), was = await strip(); assert(!await visible('#b-undo'));
+await p.waitForSelector(ready); const strip = () => p.$$eval('.chip', (e) => e.map((x) => x.textContent).join()), was = await strip(); assert(!await visible('#b-undo:enabled'));
 await p.reload(); await p.waitForSelector(ready); assert(!await visible('#home')); assert.equal(await strip(), was, 'a refresh keeps the computer game'); await shot('computer-turn');
 await p.click('.chip >> nth=1'); assert.match(await text('.head'), /Pip’s card/); assert(!await p.locator(box).count(), 'nothing to score on their card'); await p.click('.chip >> nth=0'); assert.match(await text('.head'), /Your card/);
 await a.ctx.setOffline(true);
@@ -57,6 +57,6 @@ t.log('computer: ok');
 // Five of a kind, then another: the bonus and where the joker may go.
 await p.evaluate(() => { const S = YahtzeeRules.init({}, 1), five = [4, 4, 4, 4, 4]; S.p[0].scores.yahtzee = 50; S.dice = five; S.rolls = 3; localStorage.setItem('yahtzee.solo', JSON.stringify({ S, names: ['You'], me: 0, seed: 's', count: 5, wins: [0], games: 0 })); });
 await p.reload(); await p.waitForSelector(box); assert.deepEqual(await p.$$eval(box, (b) => b.map((x) => x.dataset.box)), ['fours']); assert.match(await text('#hint'), /\+100 bonus.*Fours/); assert.equal(await text('#roll-label'), 'Pick a box');
-await p.click(box); await p.waitForSelector('#b-undo'); assert.equal(await text('.line.grand .box'), '170'); assert.equal(await p.locator('.tick', { hasText: '✓' }).count(), 1); assert.match(await text('#hint'), /100-point bonus/);
+await p.click(box); await p.waitForSelector('#b-undo:enabled'); assert.equal(await text('.line.grand .box'), '170'); assert.equal(await p.locator('.tick', { hasText: '✓' }).count(), 1); assert.match(await text('#hint'), /100-point bonus/);
 await p.keyboard.press('z'); assert.equal(await text('.line.grand .box'), '50', 'undo takes the bonus back');
 await t.done(); console.log('yahtzee: ok');
