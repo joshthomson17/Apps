@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Games</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Four games to play on your own or with friends.">
+<meta name="theme-color" content="#0a3527">
+<style>@CSS@
+html, body { height: auto; min-height: 100%; }
+body { position: static; overflow: auto; user-select: auto; -webkit-user-select: auto; }
+main { max-width: 440px; margin: 0 auto; padding: calc(var(--st) + 48px) 22px calc(var(--sb) + 32px); }
+main h1 { text-align: center; }
+main ul { list-style: none; display: grid; gap: 12px; margin-top: 26px; }
+main a { display: flex; align-items: center; gap: 16px; padding: 12px; border-radius: 18px; color: inherit; text-decoration: none; background: rgba(247,237,216,.07); box-shadow: inset 0 0 0 1.5px rgba(247,237,216,.16); }
+main a:hover { background: rgba(247,237,216,.12); }
+main img { border-radius: 15px; flex: none; }
+main b { display: block; font: 700 20px/1.25 var(--serif); }
+main small { font-size: 14.5px; color: var(--dim); }
+main p { margin-top: 26px; font-size: 14px; color: var(--dim); text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1 class="title">Games</h1>
+  <ul>
+@GAMES@
+  </ul>
+  <p>To install one, open it, then Share → Add to Home Screen on iPhone, or the browser menu → Install on Android.</p>
+</main>
+</body>
+</html>

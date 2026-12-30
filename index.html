@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Games</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Four games to play on your own or with friends.">
+<meta name="theme-color" content="#0a3527">
+<style>
+/* The look every game shares: green felt, gold buttons, cream paper sheets, serif titles.
+   Games add only what their own board needs, in <game>/src/app.css, using these colours. */
+:root {
+  --felt-hi: #1a6247; --felt: #0e4432; --felt-lo: #061f17; --pit: rgba(3,20,14,.55);
+  --gold-hi: #f4d78f; --gold: #e6bd66; --gold-lo: #bd9034; --cream: #f7edd8; --dim: #b4c9bc; --faint: #84a294;
+  --paper: #fbf6ea; --paper-2: #ebe1ca; --paper-3: #d9ccae; --ink: #221d18; --ink-2: #5f574a;
+  --red: #b3312c; --green: #17633f; --good: #7fd19a; --warn: #f0b35b; --bad: #ff8d7e;
+  --line: rgba(247,237,216,.18);
+  --serif: "Palatino", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --top: 50px; /* height of the bar at the top of a game */
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overscroll-behavior: none; }
+body { position: fixed; inset: 0; overflow: hidden; color: var(--cream); font: 16px/1.42 var(--sans); touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(120% 90% at 50% 0%, var(--felt-hi), var(--felt) 45%, var(--felt-lo)) fixed var(--felt); }
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .4; background-image:
+  repeating-linear-gradient(45deg, rgba(255,255,255,.012) 0 2px, transparent 2px 4px), repeating-linear-gradient(-45deg, rgba(0,0,0,.03) 0 2px, transparent 2px 4px); }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+input { user-select: text; -webkit-user-select: text; }
+:focus-visible { outline: 2.5px solid var(--gold); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* buttons */
+.btn { display: block; width: 100%; min-height: 52px; padding: 11px 18px; border-radius: 14px; font-size: 17px; font-weight: 700; color: #2b1f06; text-align: center;
+  background: linear-gradient(var(--gold-hi), var(--gold) 48%, var(--gold-lo)); box-shadow: 0 4px 14px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.5); transition: transform .1s, filter .1s; }
+.btn:active { transform: scale(.975); filter: brightness(.94); }
+.btn:disabled { opacity: .42; pointer-events: none; }
+.btn.ghost { color: var(--cream); background: rgba(247,237,216,.07); box-shadow: inset 0 0 0 1.5px rgba(247,237,216,.3); }
+.btn.small { display: inline-block; width: auto; min-height: 40px; padding: 7px 16px; font-size: 14.5px; border-radius: 11px; }
+.row { display: flex; gap: 10px; } .row > .btn { flex: 1; min-width: 0; }
+.link { padding: 10px 12px; font-size: 15px; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+
+/* screens */
+.screen { position: absolute; inset: 0; display: none; flex-direction: column; }
+.screen.on { display: flex; }
+
+/* home */
+#home { align-items: center; overflow-y: auto; text-align: center; padding: calc(var(--st) + 20px) 26px calc(var(--sb) + 16px); }
+#home .in { width: 100%; max-width: 360px; margin: auto 0; flex: none; }
+#home .art { height: 128px; margin-bottom: 6px; } #home .art svg { display: block; height: 100%; margin: 0 auto; overflow: visible; }
+.title { font: 700 clamp(33px, 10.4vw, 44px)/1.1 var(--serif); letter-spacing: .13em; margin-right: -.13em; text-transform: uppercase; color: var(--cream); text-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.title::after { content: "◆"; display: block; width: 190px; margin: 14px auto 0; font: 9px/1 var(--sans); letter-spacing: 0; color: var(--gold); text-shadow: none;
+  background: linear-gradient(90deg, transparent, var(--gold)) left center / 84px 1px no-repeat, linear-gradient(270deg, transparent, var(--gold)) right center / 84px 1px no-repeat; }
+#home .tag { margin: 13px 0 24px; color: var(--dim); }
+#home .acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; }
+#home .foot { margin-top: 16px; }
+.carry { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px 11px 16px; border-radius: 14px; text-align: left; background: var(--pit); box-shadow: inset 0 0 0 1.5px rgba(230,189,102,.42); }
+.carry span { flex: 1; min-width: 0; } .carry b, .carry small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .carry small { color: var(--dim); font-size: 13.5px; }
+.carry i { font: 700 14.5px/1 var(--sans); padding: 11px 14px; border-radius: 10px; color: #2b1f06; background: var(--gold); }
+
+/* the bar at the top of a game */
+.top { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; height: calc(var(--top) + var(--st)); padding: var(--st) 8px 0; }
+.top > button { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--cream); }
+.top > button:active { background: rgba(247,237,216,.12); } .top svg { width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.top .t { text-align: center; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .top .t small { font-weight: 500; font-size: 13.5px; color: var(--dim); } .top .t small::before { content: "·"; margin: 0 6px; }
+.bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 36px; padding: 4px 12px; font-size: 14px; color: var(--warn); } .bar:empty { display: none; }
+.bar .btn.small { min-height: 32px; padding: 4px 13px; font-size: 13.5px; }
+
+/* who's playing, for games that show a strip of scores */
+.strip { flex: none; display: flex; gap: 7px; padding: 2px 10px 6px; }
+.chip { flex: 1 1 0; min-width: 0; padding: 5px 5px 6px; border-radius: 11px; text-align: center; background: var(--pit); box-shadow: inset 0 0 0 1.5px var(--line); transition: background .2s; }
+.chip b { display: block; font-size: 13px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); } .chip span { display: block; font-size: 19px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.chip.turn { color: #2b1f06; background: linear-gradient(var(--gold-hi), var(--gold)); box-shadow: 0 3px 10px rgba(0,0,0,.3); } .chip.turn b { color: #55400f; }
+.chip.sel { box-shadow: inset 0 0 0 2px var(--cream); } .chip.away { opacity: .5; }
+.ava { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font: 800 15px/1 var(--sans); font-style: normal; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.25); }
+
+/* sheets */
+.veil { position: fixed; inset: 0; z-index: 800; display: flex; align-items: flex-end; justify-content: center; background: rgba(2,14,10,.62); opacity: 0; visibility: hidden; transition: opacity .18s, visibility 0s .18s; }
+.veil.on { opacity: 1; visibility: visible; transition: opacity .18s; }
+.sheet { width: 100%; max-width: 460px; max-height: calc(100% - var(--st) - 14px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 22px 20px calc(20px + var(--sb)); border-radius: 22px 22px 0 0; color: var(--ink); background: var(--paper);
+  box-shadow: 0 -10px 40px rgba(0,0,0,.4); transform: translateY(26px); transition: transform .22s cubic-bezier(.2,.8,.3,1); outline: 0; }
+.veil.on .sheet { transform: none; }
+@media (min-width: 600px) { .veil { align-items: center; } .sheet { border-radius: 22px; padding-bottom: 20px; } }
+.sheet h2 { font: 700 25px/1.2 var(--serif); } .sheet h3 { font: 700 17px/1.3 var(--sans); margin: 16px 0 4px; }
+.sheet p { margin: 6px 0 0; color: var(--ink-2); } .sheet .mid { text-align: center; }
+.sheet .btn { margin-top: 10px; } .sheet h2 + .btn, .sheet p + .btn, .sheet .form + .btn { margin-top: 18px; } .sheet .row { margin-top: 10px; } .sheet .row .btn { margin-top: 0; }
+.sheet .btn.ghost { color: var(--ink); background: var(--paper-2); box-shadow: none; } .sheet .btn.danger { color: var(--red); background: var(--paper-2); box-shadow: none; }
+.sheet .link { color: var(--ink-2); display: block; margin: 8px auto 0; }
+.f { display: block; margin-top: 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.f .in, .f select { display: block; width: 100%; height: 50px; margin-top: 5px; padding: 0 14px; border: 1.5px solid var(--paper-3); border-radius: 13px; background: #fff; color: var(--ink); font-size: 17px; font-weight: 600; }
+.f .in.code { text-align: center; letter-spacing: .1em; text-transform: uppercase; }
+.err { min-height: 20px; margin-top: 6px; font-size: 14px; color: var(--red); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-top: 5px; padding: 4px; border-radius: 13px; background: var(--paper-2); }
+.seg button { min-height: 42px; padding: 4px; border-radius: 10px; font-size: 15px; font-weight: 700; color: var(--ink-2); } .seg [aria-pressed=true] { background: var(--green); color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.form .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.items { display: grid; margin: 12px -6px 0; } .items button { display: flex; align-items: center; justify-content: space-between; min-height: 50px; padding: 8px; border-top: 1px solid var(--paper-2); text-align: left; font-weight: 600; } .items button:first-child { border-top: 0; }
+.items small { font-size: 14.5px; font-weight: 500; color: var(--ink-2); } .items .danger { color: var(--red); }
+.rules { font-size: 15.5px; } .rules p { color: var(--ink); margin-top: 9px; } .rules ul { padding-left: 19px; } .rules li { margin-top: 6px; }
+
+/* friends */
+.qr { display: block; width: min(62vw, 230px); margin: 14px auto 8px; padding: 12px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1.5px var(--paper-2); } .qr svg { display: block; width: 100%; height: auto; }
+.code-big { text-align: center; font: 800 25px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .06em; user-select: text; -webkit-user-select: text; }
+.people { list-style: none; margin: 14px 0 2px; } .people:has(li:nth-child(5)) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; } /* long lists sit side by side, so Start game stays in view */ .people li { display: flex; align-items: center; gap: 11px; padding: 6px 2px; font-weight: 600; } .people small { margin-left: auto; font-weight: 500; color: var(--ink-2); } .people .away { opacity: .5; }
+.scan { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; margin-top: 12px; border-radius: 16px; background: #10231b; }
+.spin { width: 34px; height: 34px; margin: 20px auto 6px; border-radius: 50%; border: 3px solid var(--paper-3); border-top-color: var(--green); animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(1turn); } }
+
+/* results */
+.cup { text-align: center; font-size: 50px; line-height: 1.15; }
+.rank { list-style: none; margin: 14px 0 4px; display: grid; gap: 6px; } .rank li { display: flex; align-items: center; gap: 11px; padding: 9px 13px; border-radius: 13px; background: var(--paper-2); font-weight: 600; }
+.rank li.win { background: linear-gradient(var(--gold-hi), var(--gold)); } .rank em { width: 32px; font-style: normal; font-size: 14.5px; font-weight: 800; color: var(--ink-2); } .rank span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rank small { display: block; font-size: 13px; font-weight: 500; color: var(--ink-2); white-space: normal; } .rank strong { font-size: 21px; font-variant-numeric: tabular-nums; }
+
+/* passing messages */
+#toast, #cue { position: fixed; left: 50%; z-index: 850; pointer-events: none; opacity: 0; transition: opacity .2s, transform .25s; }
+#toast { top: calc(var(--st) + 7px); transform: translate(-50%, -12px); width: max-content; max-width: 86vw; padding: 10px 18px; border-radius: 99px; font-size: 15px; font-weight: 600; text-align: center; background: rgba(8,24,18,.94); box-shadow: 0 6px 20px rgba(0,0,0,.4), inset 0 0 0 1px var(--line); }
+#cue { top: 36%; transform: translate(-50%, 0) scale(.9); padding: 13px 28px; border-radius: 99px; white-space: nowrap; font: 700 22px/1.2 var(--serif); color: #2b1f06; background: linear-gradient(var(--gold-hi), var(--gold)); box-shadow: 0 10px 34px rgba(0,0,0,.45); }
+#toast.on { opacity: 1; transform: translate(-50%, 0); } #cue.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+html, body { height: auto; min-height: 100%; }
+body { position: static; overflow: auto; user-select: auto; -webkit-user-select: auto; }
+main { max-width: 440px; margin: 0 auto; padding: calc(var(--st) + 48px) 22px calc(var(--sb) + 32px); }
+main h1 { text-align: center; }
+main ul { list-style: none; display: grid; gap: 12px; margin-top: 26px; }
+main a { display: flex; align-items: center; gap: 16px; padding: 12px; border-radius: 18px; color: inherit; text-decoration: none; background: rgba(247,237,216,.07); box-shadow: inset 0 0 0 1.5px rgba(247,237,216,.16); }
+main a:hover { background: rgba(247,237,216,.12); }
+main img { border-radius: 15px; flex: none; }
+main b { display: block; font: 700 20px/1.25 var(--serif); }
+main small { font-size: 14.5px; color: var(--dim); }
+main p { margin-top: 26px; font-size: 14px; color: var(--dim); text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1 class="title">Games</h1>
+  <ul>
+    <li><a href="cribbage/"><img src="cribbage/icon-192.png" alt="" width="68" height="68"><span><b>Cribbage</b><small>First to 121. Two players.</small></span></a></li>
+    <li><a href="poker/"><img src="poker/icon-192.png" alt="" width="68" height="68"><span><b>Poker</b><small>Texas Hold’em, tournament or cash. Two to eight players.</small></span></a></li>
+    <li><a href="scrabble/"><img src="scrabble/icon-192.png" alt="" width="68" height="68"><span><b>Scrabble</b><small>The classic word game. Two to four players.</small></span></a></li>
+    <li><a href="yahtzee/"><img src="yahtzee/icon-192.png" alt="" width="68" height="68"><span><b>Yahtzee</b><small>Thirteen rounds, five dice. One to six players.</small></span></a></li>
+  </ul>
+  <p>To install one, open it, then Share → Add to Home Screen on iPhone, or the browser menu → Install on Android.</p>
+</main>
+</body>
+</html>

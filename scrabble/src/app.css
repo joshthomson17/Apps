@@ -1,0 +1,81 @@
+
+/* ---------- Scrabble's board, tiles and rack ---------- */
+:root {
+  --sq: #e6ddc4; --sq-line: #c9bf9f; --tw: #d1443a; --dw: #eea9a0; --tl: #2b6cb3; --dl: #a9d3ea; /* the classic squares */
+  --tile-hi: #fbeed0; --tile: #f1dcac; --tile-lo: #dcbb80; --tile-edge: #b58f56; --tile-ink: #2b1d12;
+  --wood: linear-gradient(180deg, #a56a34, #7e4a1f 60%, #5e341a);
+}
+.play { flex: 1; min-height: 0; width: 100%; max-width: 1240px; margin: 0 auto; display: grid;
+  padding: 0 env(safe-area-inset-right, 0px) var(--sb) env(safe-area-inset-left, 0px);
+  grid-template: "strip" auto "status" auto "stage" minmax(0, 1fr) "tray" auto / minmax(0, 1fr); }
+#strip { grid-area: strip; width: 100%; max-width: 640px; justify-self: center; }
+.status { grid-area: status; min-height: 28px; padding: 2px 12px; font-size: 15px; line-height: 24px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage { grid-area: stage; margin: 4px 8px; container-type: size; display: grid; place-items: center; }
+.tray { grid-area: tray; padding: 6px 8px 10px; container-type: inline-size; }
+.side { grid-area: side; display: none; }
+
+/* a wide screen has room for the moves so far */
+@media (min-width: 900px) and (min-height: 521px) {
+  .play { grid-template: "strip side" auto "status side" auto "stage side" minmax(0, 1fr) "tray side" auto / minmax(0, 1fr) 320px; }
+  .side { display: flex; flex-direction: column; min-height: 0; margin: 2px 12px 14px 4px; padding: 14px; border-radius: 14px; background: var(--pit); box-shadow: inset 0 0 0 1.5px var(--line); }
+  .side h2 { font: 700 19px/1.2 var(--serif); margin-bottom: 10px; }
+  .side .log { flex: 1; min-height: 0; overflow-y: auto; }
+}
+/* a phone on its side: the board on the left, everything else beside it */
+@media (max-height: 520px) and (min-width: 560px) {
+  .play { grid-template: "stage strip" auto "stage status" auto "stage ." minmax(0, 1fr) "stage tray" auto / calc(100dvh - var(--top) - var(--st) - var(--sb)) minmax(0, 1fr); }
+  .stage { margin: 0 0 8px 8px; }
+}
+
+/* ---------- board ---------- */
+.frame { width: min(100cqw, 100cqh); aspect-ratio: 1; padding: 2.2cqmin; border-radius: 2.8cqmin; background: var(--wood);
+  box-shadow: 0 8px 26px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.22), inset 0 -2px 0 rgba(0,0,0,.3); }
+.board { width: 100%; height: 100%; display: grid; grid-template: repeat(15, 1fr) / repeat(15, 1fr); gap: 1px; padding: 1px; border-radius: 3px; background: var(--sq-line); container-type: inline-size; box-shadow: 0 0 0 1px rgba(0,0,0,.3); }
+.cell { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; background: var(--sq); touch-action: none; }
+.cell.tw { background: var(--tw); } .cell.dw { background: var(--dw); } .cell.tl { background: var(--tl); } .cell.dl { background: var(--dl); }
+.cell .lbl { font-size: 1.02cqw; line-height: 1.15; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; padding: 0 3%; pointer-events: none; }
+.cell .short { display: none; font-size: 2.4cqw; font-weight: 800; letter-spacing: .04em; }
+.cell.tw .lbl, .cell.tl .lbl { color: rgba(255,255,255,.92); } .cell.dw .lbl { color: #8a2a24; } .cell.dl .lbl { color: #1f4f7a; }
+.cell.star .lbl { display: none; } .cell.star::before { content: "★"; font-size: 4.2cqw; line-height: 1; color: #7a2a24; }
+@container (max-width: 520px) { .cell .full { display: none; } .cell .short { display: block; } }
+.cell.target { box-shadow: inset 0 0 0 2px var(--green); }
+
+/* ---------- tiles ---------- */
+.tile { position: absolute; inset: 4%; z-index: 2; display: flex; align-items: center; justify-content: center; border-radius: 12%; color: var(--tile-ink); font: 700 3.35cqw/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  background: linear-gradient(165deg, var(--tile-hi), var(--tile) 55%, var(--tile-lo)); box-shadow: 0 .18em 0 var(--tile-edge), 0 .3em .5em rgba(0,0,0,.35); touch-action: none; cursor: grab; animation: land .22s ease-out backwards; }
+@keyframes land { from { transform: translateY(-18%) scale(1.12); opacity: 0; } to { transform: none; opacity: 1; } }
+.tile .pt { position: absolute; right: 9%; bottom: 7%; font-size: .38em; letter-spacing: -.02em; }
+.tile.blank .lt { opacity: .62; font-weight: 600; } .tile.blank .pt { display: none; }
+.tile.new { transform: translateY(-7%); z-index: 3; box-shadow: 0 .3em 0 var(--tile-edge), 0 .7em .9em rgba(0,0,0,.4), 0 0 0 .12em var(--green); }
+.tile.last { background: linear-gradient(165deg, #fff3c4, #ffe08a 55%, #f0bf4c); box-shadow: 0 .18em 0 var(--tile-edge), 0 .3em .5em rgba(0,0,0,.35), 0 0 0 .14em #e8a712; }
+.tile.dragging { opacity: .25; }
+.tile.shake { animation: shake .4s ease; }
+@keyframes shake { 20%, 60% { transform: translateX(-8%); } 40%, 80% { transform: translateX(8%); } }
+#ghost { position: fixed; left: 0; top: 0; z-index: 100; display: none; pointer-events: none; }
+#ghost .tile { inset: 0; animation: none; box-shadow: 0 4px 0 var(--tile-edge), 0 14px 22px rgba(0,0,0,.5); }
+.bump { animation: bump .5s ease; } @keyframes bump { 35% { transform: scale(1.3); } }
+
+/* ---------- rack and buttons ---------- */
+.rack { --t: clamp(32px, 12.1cqw, 58px); width: max-content; margin: 0 auto 10px; display: flex; gap: calc(var(--t) * .12); padding: calc(var(--t) * .16) calc(var(--t) * .22) calc(var(--t) * .14); border-radius: 12px; background: var(--wood);
+  box-shadow: 0 4px 0 #3f2110, 0 8px 18px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.22); }
+.slot { position: relative; width: var(--t); height: var(--t); border-radius: 12%; background: rgba(0,0,0,.22); box-shadow: inset 0 2px 4px rgba(0,0,0,.35); touch-action: none; }
+.slot .tile { inset: 0; font-size: calc(var(--t) * .5); }
+.slot .tile.sel { transform: translateY(-14%); box-shadow: 0 .22em 0 var(--tile-edge), 0 .6em .8em rgba(0,0,0,.45), 0 0 0 .12em var(--gold); }
+.slot .tile.swap { transform: translateY(-14%); box-shadow: 0 .22em 0 var(--tile-edge), 0 .6em .8em rgba(0,0,0,.45), 0 0 0 .14em var(--gold); }
+.slot.target { box-shadow: inset 0 0 0 2px var(--gold); }
+.actions { display: flex; gap: clamp(4px, 1.6cqw, 6px); max-width: 560px; margin: 0 auto; }
+.act { flex: 1 1 0; min-width: 0; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; font-size: clamp(10.5px, 3.3cqw, 12.5px); font-weight: 600; line-height: 1; white-space: nowrap; background: rgba(247,237,216,.07); box-shadow: inset 0 0 0 1.5px var(--line); }
+.act svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.act:active { transform: scale(.96); } .act:disabled { opacity: .42; pointer-events: none; }
+.act.go { flex-grow: 1.6; font-size: 16px; font-weight: 700; color: #2b1f06; background: linear-gradient(var(--gold-hi), var(--gold) 48%, var(--gold-lo)); box-shadow: 0 4px 14px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.5); }
+.act.go small { font-size: 12.5px; } #btn-swap-cancel { font-size: 16px; }
+
+/* ---------- moves so far, and choosing a letter for a blank ---------- */
+.log { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 5px; }
+.log div { display: flex; align-items: baseline; gap: 10px; padding: 8px 11px; border-radius: 11px; background: rgba(247,237,216,.06); }
+.log b, .log span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .log b { flex: 0 0 34%; font-size: 14px; font-weight: 600; opacity: .72; } .log span { flex: 1; min-width: 0; font-weight: 700; }
+.log small { font-size: 13.5px; font-weight: 500; opacity: .72; } .log strong { font-variant-numeric: tabular-nums; } .log p { opacity: .7; }
+.sheet .log { margin-top: 12px; } .sheet .log div { background: var(--paper-2); }
+.letters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 9px; margin: 14px 0 18px; }
+.letters button { aspect-ratio: 1; border-radius: 12%; color: var(--tile-ink); font: 700 24px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; background: linear-gradient(165deg, var(--tile-hi), var(--tile) 55%, var(--tile-lo)); box-shadow: 0 3px 0 var(--tile-edge), 0 4px 8px rgba(0,0,0,.2); }
+.letters button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--tile-edge); }
