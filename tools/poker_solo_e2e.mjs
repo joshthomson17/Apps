@@ -36,7 +36,7 @@ try {
 
   // Cash game: play, fold, skip, reload, save and quit
   await pg.click('#b-solo'); await pg.waitForTimeout(350); await shot('new-tour'); await setup(false, { n: 7 }); await shot('new-cash');
-  assert.deepEqual(await pg.$$eval('.sheet [aria-pressed=true]', (x) => x.map((s) => s.textContent)), ['Cash game', '7', 'Medium']); assert.deepEqual(await pg.$$eval('.sheet select', (x) => x.map((s) => s.selectedOptions[0].textContent)), ['1,000', '5 / 10', 'No limit', 'Never']);
+  assert.deepEqual(await pg.$$eval('.sheet .f:not(.off) [aria-pressed=true]', (x) => x.map((s) => s.textContent)), ['Cash game', '7', 'Medium']); assert.deepEqual(await pg.$$eval('.sheet select', (x) => x.map((s) => s.selectedOptions[0].textContent)), ['1,000', '5 / 10', 'No limit', 'Never']);
   await b('Start game'); let s = await turn(); await pg.waitForTimeout(700); await shot('turn');
   assert.equal(s.names.length, 8); assert.equal(new Set(s.names.map((n) => n.toLowerCase())).size, 8); assert(s.levels.every((l) => l === 1)); assert.equal(s.hole.length, 2);
   assert.equal(await pg.isVisible('#clock'), false); assert.equal(await pg.evaluate(() => location.hash), '#solo');

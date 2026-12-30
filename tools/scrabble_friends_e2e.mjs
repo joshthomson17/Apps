@@ -18,7 +18,7 @@ const rack = (x) => x.pg.$$eval('#rack .tile', (l) => l.map((e) => e.querySelect
 const vis = (x, sel) => x.pg.locator(sel).isVisible();
 const text = (x, sel) => x.pg.locator(sel).innerText();
 const press = (x, name) => x.pg.locator('.sheet').getByRole('button', { name, exact: true }).click(); // on a sheet
-const shut = (x) => x.pg.waitForFunction(() => !document.querySelector('.veil.on'));
+const shut = (x) => x.pg.waitForFunction(() => getComputedStyle(document.querySelector('.veil')).visibility === 'hidden');
 const phone = async (n, vp) => { const x = await t.add(n, vp); await x.pg.addInitScript(() => { window.buzzed = 0; navigator.vibrate = (x) => { window.buzzed += x === 60; }; }); return x; };
 const history = async (x) => { await x.pg.click('#b-menu'); await x.pg.getByRole('button', { name: /^Move history/ }).click(); const l = await x.pg.$$eval('.sheet .log div', (e) => e.map((q) => q.textContent)); await sleep(250); return l; }; // newest first
 const same = async (xs) => { const l = await Promise.all(xs.map(look)); return l.every((s) => s.all && s.head === l[0].head && s.all === l[0].all) && l[0]; };
@@ -79,7 +79,7 @@ for (let k = 0; k < 5; k++) {
   }
   if (k === 3) { for (const p of m.placed) await put(x, p); await sleep(300); await t.shot(x, '4-my-turn'); await x.pg.click('#btn-recall'); }
   await byHand(x, m, k % 2 === 1); await settled(trio, k + 1, 'move ' + (k + 1));
-  for (const y of trio) { assert.equal(await text(y, '#status'), (y === x ? 'You' : x.n) + ' played ' + m.word + ' for ' + m.score); assert.equal(await y.pg.locator('.board .tile.last').count(), m.placed.length); }
+  for (const y of trio) { const said = (y === x ? 'You' : x.n) + ' played ' + m.word + ' for ' + m.score; await t.until(async () => (await text(y, '#status')) === said, 3000, said); assert.equal(await y.pg.locator('.board .tile.last').count(), m.placed.length); }
 }
 { // the whole game so far
   const l = await history(ana), S = (await look(ana)).S; assert.equal(l.length, 5); const who = await ana.pg.evaluate(() => ui.lobby.room.g.players.map((p) => p.name === 'Ana' ? 'You' : p.name)); S.log.forEach((h, i) => assert(l[4 - i].startsWith(who[h.i] + h.main) && l[4 - i].endsWith(h.score), l[4 - i])); await t.shot(ana, '4-history'); await press(ana, 'Back to the game');
@@ -149,7 +149,7 @@ await ben.pg.reload(); await ben.pg.locator('.rank').waitFor(); await press(ana,
 await ana.pg.getByText(/Next game: .*Dan/).waitFor({ timeout: 20000 }); await ana.pg.waitForFunction(() => /Ben/.test(document.getElementById('next-up').textContent), null, { timeout: 20000 });
 await press(ana, 'Play again'); const next = [ana, ben, dan];
 await t.until(async () => { const s = await same(next); return s && s.g === 2 && s.S.n === 3; }, 20000, 'the second game');
-for (const x of next) { await x.pg.waitForFunction(() => document.querySelectorAll('#strip .chip').length === 3 && !document.querySelector('.veil.on')); assert.equal((await rack(x)).length, 7); assert.equal(await x.pg.locator('.board .tile').count(), 0); }
+for (const x of next) { await x.pg.waitForFunction(() => document.querySelectorAll('#strip .chip').length === 3 && getComputedStyle(document.querySelector('.veil')).visibility === 'hidden'); assert.equal((await rack(x)).length, 7); assert.equal(await x.pg.locator('.board .tile').count(), 0); }
 { const w = await whose(next); await byHand(w.x, best(w.s, 'medium'), false); await settled(next, 1, 'a move in game two'); }
 log('ok the late joiner plays the next game');
 

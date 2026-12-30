@@ -12,7 +12,7 @@ const si = process.argv.indexOf('--shots'), t = await phones('scrabble', { shots
 const a = await t.add('A'), p = a.pg, shot = async (n) => { await sleep(300); await t.shot(a, n); };
 await p.addInitScript(() => { window.buzzed = 0; navigator.vibrate = (x) => { window.buzzed += x === 60; }; });
 
-const press = (name) => p.locator('.sheet').getByRole('button', { name, exact: true }).click(), shut = () => p.waitForFunction(() => !document.querySelector('.veil.on'));
+const press = (name) => p.locator('.sheet').getByRole('button', { name, exact: true }).click(), shut = () => p.waitForFunction(() => getComputedStyle(document.querySelector('.veil')).visibility === 'hidden');
 const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('scrabble.save'))), text = (q) => p.locator(q).innerText(), vis = (q) => p.locator(q).first().isVisible();
 const turns = (n, ms = 12000) => t.until(async () => { const s = await saved(); return s && s.S.log.length >= n && s.S.t === 0; }, ms, 'turn ' + n);
 const letters = () => p.$$eval('#rack .slot', (l) => l.map((e) => (e.querySelector('.tile') ? e.querySelector('.lt').textContent || '?' : '_')).join(''));
