@@ -318,6 +318,8 @@ function Shell(o) {
     var c = ui.el('div'), t = ui.el('div'); c.id = 'cue'; t.id = 'toast'; c.setAttribute('role', 'status'); t.setAttribute('role', 'status'); document.body.append(veil, c, t); feel();
     if (o.friends) ui.lobby = Lobby(ui, Object.assign({ game: o.game, title: o.title }, o.friends));
   })();
+  if (navigator.standalone) document.documentElement.classList.add('installed'); // on an iPhone's home screen, see theme.css
+
   ui.boot = function () {
     var solo = location.hash === '#solo' && o.solo && o.solo.saved();
     drawHome(); show('home');

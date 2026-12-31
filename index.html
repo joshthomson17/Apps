@@ -22,11 +22,13 @@
 }
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overscroll-behavior: none; }
-/* --short is what an installed iPhone app leaves off the bottom, see shell.js. The transform makes
-   everything that is fixed measure itself against this box, so sheets and banners reach the end too. */
+/* iOS lays an installed app out short by the height of the status bar, and leaves a strip along the
+   bottom that nothing can be drawn in, until the page is as tall as the screen. Then it gives it all of
+   it (WebKit bug 301108). The game itself always fills whatever there is, so nothing is ever cut off. */
+html.installed { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); } html.installed body { overflow: visible; }
 html { background: var(--felt-lo); }
-body { position: fixed; inset: 0 0 calc(-1 * var(--short, 0px)); height: auto; transform: translateZ(0); overflow: hidden; color: var(--cream); font: 16px/1.42 var(--sans); touch-action: manipulation; user-select: none; -webkit-user-select: none;
-  background: radial-gradient(120% 90% at 50% 0%, var(--felt-hi), var(--felt) 45%, var(--felt-lo)) var(--felt); }
+body { position: fixed; inset: 0; height: auto; overflow: hidden; color: var(--cream); font: 16px/1.42 var(--sans); touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(120% 90% at 50% 0%, var(--felt-hi), var(--felt) 45%, var(--felt-lo)) var(--felt-lo); }
 body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .4; background-image:
   repeating-linear-gradient(45deg, rgba(255,255,255,.012) 0 2px, transparent 2px 4px), repeating-linear-gradient(-45deg, rgba(0,0,0,.03) 0 2px, transparent 2px 4px); }
 button, input, select { font: inherit; color: inherit; }
@@ -128,7 +130,7 @@ input { user-select: text; -webkit-user-select: text; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
 html, body { height: auto; min-height: 100%; }
-body { position: static; transform: none; overflow: auto; user-select: auto; -webkit-user-select: auto; }
+body { position: static; overflow: auto; user-select: auto; -webkit-user-select: auto; }
 main { max-width: 440px; margin: 0 auto; padding: calc(var(--st) + 48px) 22px calc(var(--sb) + 32px); }
 main h1 { text-align: center; }
 main ul { list-style: none; display: grid; gap: 12px; margin-top: 26px; }
