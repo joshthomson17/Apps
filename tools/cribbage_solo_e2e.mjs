@@ -81,6 +81,7 @@ const table = (p) => p.evaluate(() => ['.top .t', '#hand', '.lane.me strong', '.
   await p.waitForTimeout(800); await shot(p, 'round-2');
 
   await p.click('#b-menu'); await press(p, 'New game'); await says(p, 'replaces the game'); assert.equal(await p.getAttribute('.seg button:text-is("Hard")', 'aria-pressed'), 'true', 'level not remembered');
+  await p.waitForFunction(() => document.querySelectorAll('#opp-cards .card').length === 4); // the computer has chosen its crib cards too
   was = await table(p); await press(p, 'Cancel'); assert.equal(await table(p), was, 'backing out keeps the saved game');
   await p.click('#b-menu'); await press(p, 'New game'); await press(p, 'Start game'); await says(p, 'lowest card'); assert.match(await top(p), /Cut for deal/);
   await p.evaluate(() => localStorage.setItem('cribSolo', '{"v":1,"level":"hard","G":{}}')); await p.reload();

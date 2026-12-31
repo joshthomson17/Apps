@@ -57,7 +57,7 @@
 /* you */
 /* the space on the right is always kept for the bet slider, so your cards never shift when it comes */
 .mine { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin-right: 118px; padding: 0 0 6px 16px; height: calc(var(--hw) * 1.42 + 8px); }
-#hole { flex: none; display: flex; --w: var(--hw); width: calc(var(--hw) * 2 + 7px); }
+#hole { flex: none; display: flex; --w: var(--hw); width: calc(var(--hw) * 2 + 7px); height: calc(var(--hw) * 1.42); }
 #hole .card:first-child { transform: rotate(-4deg); } #hole .card + .card { margin-left: 3px; transform: rotate(4deg) translateY(2px); }
 #hole.folded { opacity: .38; }
 #hint { flex: 0 1 130px; min-width: 0; align-self: flex-start; padding-top: calc(var(--hw) * .32); font-size: 14.5px; color: var(--dim); } #hint b { display: block; color: var(--cream); font-size: 15.5px; line-height: 1.25; }
@@ -72,7 +72,7 @@
 #acts .wait { text-align: center; color: var(--dim); font-size: 15px; line-height: 1.25; padding: 0 10px; height: 52px; display: grid; place-items: center; }
 .react { position: absolute; right: 16px; bottom: 82px; width: 44px; height: 44px; border-radius: 12px; font-size: 22px; background: rgba(247,237,216,.07); } #acts .moods { height: 52px; align-items: center; display: flex; justify-content: space-between; padding: 0 6px; } .moods button { font-size: 28px; width: 48px; height: 48px; }
 #dock { position: relative; width: 100%; max-width: 620px; margin: 0 auto; }
-#bet { --f: 0; position: absolute; right: 12px; bottom: 76px; width: 106px; height: calc(var(--hw) * 1.42 + 86px); z-index: 6; display: none; padding: 8px; border-radius: 14px; background: rgba(6,31,23,.92); box-shadow: inset 0 0 0 1px rgba(247,237,216,.14), 0 8px 24px rgba(0,0,0,.4); }
+#bet { --f: 0; position: absolute; right: 12px; bottom: 76px; width: 106px; height: calc(var(--hw) * 1.42 + 66px); z-index: 6; display: none; padding: 8px; border-radius: 14px; background: rgba(6,31,23,.92); box-shadow: inset 0 0 0 1px rgba(247,237,216,.14), 0 8px 24px rgba(0,0,0,.4); }
 .betting #bet { display: block; animation: rise .22s ease-out; } @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
 #bet .amt { display: block; width: 100%; height: 32px; border: 0; border-radius: 9px; background: rgba(247,237,216,.1); color: var(--gold-hi); text-align: center; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 #bet .track { position: absolute; right: 8px; top: 46px; bottom: 6px; width: 44px; touch-action: none; cursor: grab; border-radius: 22px; outline-offset: 0; } .held .track { cursor: grabbing; }

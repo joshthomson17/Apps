@@ -25,13 +25,16 @@
   --line: rgba(247,237,216,.18);
   --serif: "Palatino", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --st: env(safe-area-inset-top, 0px); --sb: max(0px, calc(env(safe-area-inset-bottom, 0px) - 20px)); /* just clear of the iPhone's home bar: all 34 points looked like a gap */
   --top: 50px; /* height of the bar at the top of a game */
 }
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overscroll-behavior: none; }
-body { position: fixed; inset: 0; overflow: hidden; color: var(--cream); font: 16px/1.42 var(--sans); touch-action: manipulation; user-select: none; -webkit-user-select: none;
-  background: radial-gradient(120% 90% at 50% 0%, var(--felt-hi), var(--felt) 45%, var(--felt-lo)) fixed var(--felt); }
+/* --short is what an installed iPhone app leaves off the bottom, see shell.js. The transform makes
+   everything that is fixed measure itself against this box, so sheets and banners reach the end too. */
+html { background: var(--felt-lo); }
+body { position: fixed; inset: 0 0 calc(-1 * var(--short, 0px)); height: auto; transform: translateZ(0); overflow: hidden; color: var(--cream); font: 16px/1.42 var(--sans); touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(120% 90% at 50% 0%, var(--felt-hi), var(--felt) 45%, var(--felt-lo)) var(--felt); }
 body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .4; background-image:
   repeating-linear-gradient(45deg, rgba(255,255,255,.012) 0 2px, transparent 2px 4px), repeating-linear-gradient(-45deg, rgba(0,0,0,.03) 0 2px, transparent 2px 4px); }
 button, input, select { font: inherit; color: inherit; }
@@ -13892,6 +13895,15 @@ function Shell(o) {
     var c = ui.el('div'), t = ui.el('div'); c.id = 'cue'; t.id = 'toast'; c.setAttribute('role', 'status'); t.setAttribute('role', 'status'); document.body.append(veil, c, t); feel();
     if (o.friends) ui.lobby = Lobby(ui, Object.assign({ game: o.game, title: o.title }, o.friends));
   })();
+  /* An installed iPhone app can be told its page is shorter than the screen, by the height of the
+     status bar, which leaves an empty strip along the bottom. Measure it and stretch to the end. */
+  function stretch() {
+    var root = document.documentElement, had = parseFloat(root.style.getPropertyValue('--short')) || 0, a = screen.width, b = screen.height;
+    var full = window.innerWidth > window.innerHeight ? Math.min(a, b) : Math.max(a, b), gap = Math.round(full - (document.body.offsetHeight - had));
+    root.style.setProperty('--short', (gap > 0 && gap <= 100 ? gap : 0) + 'px');
+  }
+  if (navigator.standalone) { stretch(); ['resize', 'pageshow', 'orientationchange'].forEach(function (e) { window.addEventListener(e, function () { stretch(); setTimeout(stretch, 400); }); }); }
+
   ui.boot = function () {
     var solo = location.hash === '#solo' && o.solo && o.solo.saved();
     drawHome(); show('home');

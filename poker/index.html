@@ -25,13 +25,16 @@
   --line: rgba(247,237,216,.18);
   --serif: "Palatino", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --st: env(safe-area-inset-top, 0px); --sb: max(0px, calc(env(safe-area-inset-bottom, 0px) - 20px)); /* just clear of the iPhone's home bar: all 34 points looked like a gap */
   --top: 50px; /* height of the bar at the top of a game */
 }
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overscroll-behavior: none; }
-body { position: fixed; inset: 0; overflow: hidden; color: var(--cream); font: 16px/1.42 var(--sans); touch-action: manipulation; user-select: none; -webkit-user-select: none;
-  background: radial-gradient(120% 90% at 50% 0%, var(--felt-hi), var(--felt) 45%, var(--felt-lo)) fixed var(--felt); }
+/* --short is what an installed iPhone app leaves off the bottom, see shell.js. The transform makes
+   everything that is fixed measure itself against this box, so sheets and banners reach the end too. */
+html { background: var(--felt-lo); }
+body { position: fixed; inset: 0 0 calc(-1 * var(--short, 0px)); height: auto; transform: translateZ(0); overflow: hidden; color: var(--cream); font: 16px/1.42 var(--sans); touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(120% 90% at 50% 0%, var(--felt-hi), var(--felt) 45%, var(--felt-lo)) var(--felt); }
 body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .4; background-image:
   repeating-linear-gradient(45deg, rgba(255,255,255,.012) 0 2px, transparent 2px 4px), repeating-linear-gradient(-45deg, rgba(0,0,0,.03) 0 2px, transparent 2px 4px); }
 button, input, select { font: inherit; color: inherit; }
@@ -190,7 +193,7 @@ input { user-select: text; -webkit-user-select: text; }
 /* you */
 /* the space on the right is always kept for the bet slider, so your cards never shift when it comes */
 .mine { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin-right: 118px; padding: 0 0 6px 16px; height: calc(var(--hw) * 1.42 + 8px); }
-#hole { flex: none; display: flex; --w: var(--hw); width: calc(var(--hw) * 2 + 7px); }
+#hole { flex: none; display: flex; --w: var(--hw); width: calc(var(--hw) * 2 + 7px); height: calc(var(--hw) * 1.42); }
 #hole .card:first-child { transform: rotate(-4deg); } #hole .card + .card { margin-left: 3px; transform: rotate(4deg) translateY(2px); }
 #hole.folded { opacity: .38; }
 #hint { flex: 0 1 130px; min-width: 0; align-self: flex-start; padding-top: calc(var(--hw) * .32); font-size: 14.5px; color: var(--dim); } #hint b { display: block; color: var(--cream); font-size: 15.5px; line-height: 1.25; }
@@ -205,7 +208,7 @@ input { user-select: text; -webkit-user-select: text; }
 #acts .wait { text-align: center; color: var(--dim); font-size: 15px; line-height: 1.25; padding: 0 10px; height: 52px; display: grid; place-items: center; }
 .react { position: absolute; right: 16px; bottom: 82px; width: 44px; height: 44px; border-radius: 12px; font-size: 22px; background: rgba(247,237,216,.07); } #acts .moods { height: 52px; align-items: center; display: flex; justify-content: space-between; padding: 0 6px; } .moods button { font-size: 28px; width: 48px; height: 48px; }
 #dock { position: relative; width: 100%; max-width: 620px; margin: 0 auto; }
-#bet { --f: 0; position: absolute; right: 12px; bottom: 76px; width: 106px; height: calc(var(--hw) * 1.42 + 86px); z-index: 6; display: none; padding: 8px; border-radius: 14px; background: rgba(6,31,23,.92); box-shadow: inset 0 0 0 1px rgba(247,237,216,.14), 0 8px 24px rgba(0,0,0,.4); }
+#bet { --f: 0; position: absolute; right: 12px; bottom: 76px; width: 106px; height: calc(var(--hw) * 1.42 + 66px); z-index: 6; display: none; padding: 8px; border-radius: 14px; background: rgba(6,31,23,.92); box-shadow: inset 0 0 0 1px rgba(247,237,216,.14), 0 8px 24px rgba(0,0,0,.4); }
 .betting #bet { display: block; animation: rise .22s ease-out; } @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
 #bet .amt { display: block; width: 100%; height: 32px; border: 0; border-radius: 9px; background: rgba(247,237,216,.1); color: var(--gold-hi); text-align: center; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 #bet .track { position: absolute; right: 8px; top: 46px; bottom: 6px; width: 44px; touch-action: none; cursor: grab; border-radius: 22px; outline-offset: 0; } .held .track { cursor: grabbing; }
@@ -13928,6 +13931,15 @@ function Shell(o) {
     var c = ui.el('div'), t = ui.el('div'); c.id = 'cue'; t.id = 'toast'; c.setAttribute('role', 'status'); t.setAttribute('role', 'status'); document.body.append(veil, c, t); feel();
     if (o.friends) ui.lobby = Lobby(ui, Object.assign({ game: o.game, title: o.title }, o.friends));
   })();
+  /* An installed iPhone app can be told its page is shorter than the screen, by the height of the
+     status bar, which leaves an empty strip along the bottom. Measure it and stretch to the end. */
+  function stretch() {
+    var root = document.documentElement, had = parseFloat(root.style.getPropertyValue('--short')) || 0, a = screen.width, b = screen.height;
+    var full = window.innerWidth > window.innerHeight ? Math.min(a, b) : Math.max(a, b), gap = Math.round(full - (document.body.offsetHeight - had));
+    root.style.setProperty('--short', (gap > 0 && gap <= 100 ? gap : 0) + 'px');
+  }
+  if (navigator.standalone) { stretch(); ['resize', 'pageshow', 'orientationchange'].forEach(function (e) { window.addEventListener(e, function () { stretch(); setTimeout(stretch, 400); }); }); }
+
   ui.boot = function () {
     var solo = location.hash === '#solo' && o.solo && o.solo.saved();
     drawHome(); show('home');
