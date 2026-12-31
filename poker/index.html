@@ -13931,15 +13931,6 @@ function Shell(o) {
     var c = ui.el('div'), t = ui.el('div'); c.id = 'cue'; t.id = 'toast'; c.setAttribute('role', 'status'); t.setAttribute('role', 'status'); document.body.append(veil, c, t); feel();
     if (o.friends) ui.lobby = Lobby(ui, Object.assign({ game: o.game, title: o.title }, o.friends));
   })();
-  /* An installed iPhone app can be told its page is shorter than the screen, by the height of the
-     status bar, which leaves an empty strip along the bottom. Measure it and stretch to the end. */
-  function stretch() {
-    var root = document.documentElement, had = parseFloat(root.style.getPropertyValue('--short')) || 0, a = screen.width, b = screen.height;
-    var full = window.innerWidth > window.innerHeight ? Math.min(a, b) : Math.max(a, b), gap = Math.round(full - (document.body.offsetHeight - had));
-    root.style.setProperty('--short', (gap > 0 && gap <= 100 ? gap : 0) + 'px');
-  }
-  if (navigator.standalone) { stretch(); ['resize', 'pageshow', 'orientationchange'].forEach(function (e) { window.addEventListener(e, function () { stretch(); setTimeout(stretch, 400); }); }); }
-
   ui.boot = function () {
     var solo = location.hash === '#solo' && o.solo && o.solo.saved();
     drawHome(); show('home');
