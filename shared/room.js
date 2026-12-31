@@ -259,14 +259,14 @@ var Room = (function () {
       onChange: soon, onEvent: function (a, b) { if (!closed && o.onEvent) o.onEvent(a, b); }
     });
     links = new Net.Links({
-      me: me.id, mesh: mesh, code: o.code, changed: soon, sign: function (x) { var s = JSON.stringify(x); return [me.id, s, sign(s)]; },
+      me: me.id, sk: skb, mesh: mesh, code: o.code, changed: soon, sign: function (x) { var s = JSON.stringify(x); return [me.id, s, sign(s)]; },
       check: function (e) { return verify(e[2], e[1], e[0]); }, ice: o.ice || (params.get('ice') === 'none' ? [] : null),
       wanted: function () { return (core.g ? core.g.players.map(function (x) { return x.id; }) : []).concat(core.people().map(function (x) { return x.id; })); }
     });
     var game = mesh.onEnv; mesh.onEnv = function (e) { if (!links.onEnv(e, false)) game(e); };
     links.start(k, o.relays || (params.get('relays') ? params.get('relays').split(',') : null));
     var wl = null, lock = function () { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (w) { if (closed) w.release(); else wl = w; }).catch(function () {}); };
-    var wake = function () { if (document.visibilityState === 'visible') { links.wake(); core.tick(); lock(); } };
+    var wake = function (e) { if (document.visibilityState === 'visible') { links.wake(e.type === 'online'); core.tick(); lock(); } };
     var bye = function (e) { if (!e.persisted) links.close(); };
     document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake); window.addEventListener('pageshow', wake); window.addEventListener('pagehide', bye); lock();
     var timer = setInterval(function () { mesh.tick(); core.tick(); links.tick(); }, 250), slow = setInterval(soon, 1000);

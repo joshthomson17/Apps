@@ -22,12 +22,12 @@ var Table = (function () {
   var E = typeof Engine !== 'undefined' ? Engine : require('./engine.js');
 
   var REACH = 8000;        // heard from within this = reachable
-  var DROP = 25000;        // unreachable this long = voted away
+  var DROP = 15000;        // unreachable this long = voted away. Coming back is automatic, so be quick
   var DROP_DEAL = 10000;   // ...but don't hold up a deal, nothing is at stake yet
   var STALL = 20000;       // connected but not doing its part of the deal
   var AWAY_TURN = 5000;    // clock for a player already voted away
-  var OVERRIDE = 15000;    // majority lost this long = offer to carry on without
-  var AUTO_OVERRIDE = 25000;
+  var OVERRIDE = 12000;    // majority lost this long = offer to carry on without
+  var AUTO_OVERRIDE = 18000;
   var RESEND = 1200;
   var PREP = 300;          // let the line-up settle this long before preparing the next deck
   var B = 32;              // ballots are round * B + member index; 0 = whoever's turn it is
@@ -716,8 +716,8 @@ var Table = (function () {
     return o;
   };
   /* Someone who is out of the game may watch it face up. They ask each player still in the hand,
-     whose phone shows its own cards only to a member the agreed log says is out, and only over their
-     direct link, which is encrypted and tied to both signatures. */
+     whose phone shows its own cards only to a member the agreed log says is out, and only by tell(), which nobody else
+     can read: it goes over the direct link or, through a relay, sealed to them. */
   p.peek = function () { var X = this.X; return X && this.peeks && this.peeks.hid === X.hid && E.out(this.chain.S, this.mid()) ? this.peeks.o : {}; };
   p.askPeek = function () {
     var S = this.chain.S, h = S.hand, X = this.X, now = this.now(), self = this;

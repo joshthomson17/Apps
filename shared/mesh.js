@@ -90,16 +90,20 @@ var Mesh = (function () {
     } else if (f[0] === 'o') l.rtt = l.rtt === null ? now - f[1] : Math.round(l.rtt * 0.7 + (now - f[1]) * 0.3);
   };
 
-  M.ping = function (id) {
-    var self = this, now = this.now(), ages = {}, l = this.links[id];
+  M.frame = function (now) { // the same for everyone, so one relay packet can carry it to them all
+    var self = this, ages = {};
+    Object.keys(this.heard).forEach(function (k) { var a = now - self.heard[k]; if (a < 60000) ages[k] = a; });
+    return ['p', now, ages, this.extra ? this.extra() : null];
+  };
+  M.ping = function (id, now) {
+    var l = this.links[id];
     if (!l) return;
-    Object.keys(this.heard).forEach(function (k) { var a = now - self.heard[k]; if (a < 60000 && k !== id) ages[k] = a; });
-    l.tp = now;
-    this.raw(id, ['p', now, ages, this.extra ? this.extra() : null]);
+    l.tp = now = now || this.now();
+    this.raw(id, this.frame(now));
   };
   M.tick = function () {
     var self = this, now = this.now();
-    this.linked().forEach(function (id) { if (now - self.links[id].tp >= PING) self.ping(id); });
+    this.linked().forEach(function (id) { if (now - self.links[id].tp >= PING) self.ping(id, now); });
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = Mesh;

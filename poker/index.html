@@ -12829,16 +12829,20 @@ var Mesh = (function () {
     } else if (f[0] === 'o') l.rtt = l.rtt === null ? now - f[1] : Math.round(l.rtt * 0.7 + (now - f[1]) * 0.3);
   };
 
-  M.ping = function (id) {
-    var self = this, now = this.now(), ages = {}, l = this.links[id];
+  M.frame = function (now) { // the same for everyone, so one relay packet can carry it to them all
+    var self = this, ages = {};
+    Object.keys(this.heard).forEach(function (k) { var a = now - self.heard[k]; if (a < 60000) ages[k] = a; });
+    return ['p', now, ages, this.extra ? this.extra() : null];
+  };
+  M.ping = function (id, now) {
+    var l = this.links[id];
     if (!l) return;
-    Object.keys(this.heard).forEach(function (k) { var a = now - self.heard[k]; if (a < 60000 && k !== id) ages[k] = a; });
-    l.tp = now;
-    this.raw(id, ['p', now, ages, this.extra ? this.extra() : null]);
+    l.tp = now = now || this.now();
+    this.raw(id, this.frame(now));
   };
   M.tick = function () {
     var self = this, now = this.now();
-    this.linked().forEach(function (id) { if (now - self.links[id].tp >= PING) self.ping(id); });
+    this.linked().forEach(function (id) { if (now - self.links[id].tp >= PING) self.ping(id, now); });
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = Mesh;
@@ -12851,16 +12855,21 @@ var Mesh = (function () {
    Finding each other needs a meeting point, because browsers can't be dialled.
    Rather than trust one, we shout on three unrelated public networks at once
    (MQTT brokers, Nostr relays, the PeerJS broker). Any single one working is
-   enough. They only ever carry a few encrypted hello/connect notes, never game
-   data. Reconnects are also arranged through the other players, so a table that
-   is up and running needs none of them. With no internet at all, two phones can pair by QR code. */
+   enough. Reconnects are also arranged through the other players. With no internet
+   at all, two phones can pair by QR code.
+
+   There are two roads between any two phones. The direct link is the fast one. The
+   moment it is missing or goes quiet, the game carries on through the same public
+   networks, encrypted and signed, while a new direct link is built in the background.
+   So getting back into a game takes as long as opening a socket, not as long as two
+   phones take to find a way through each other's routers, which some never do. */
 var Net = (function () {
   'use strict';
   var N = typeof Noble !== 'undefined' ? Noble : globalThis.Noble;
   var D = typeof Bytes !== 'undefined' ? Bytes : globalThis.Bytes;
   var enc = new TextEncoder(), dec = new TextDecoder();
 
-  var RELAYS = [
+  var RELAYS = [ // phones tell each other which they are on by position, so only ever add to the end
     'mqtt+wss://broker.emqx.io:8084/mqtt',
     'mqtt+wss://broker.hivemq.com:8884/mqtt',
     'mqtt+wss://test.mosquitto.org:8081/mqtt',
@@ -12899,6 +12908,7 @@ var Net = (function () {
   /* ---------- relay adapters: open(), send(text, to), close() ---------- */
   function Socket(url, protos, h) { // a WebSocket that never gives up
     var self = this; this.up = false; this.ws = null; this.dead = false; this.fails = 0;
+    this.owed = 0; // when the oldest unanswered thing was sent. A phone that slept or changed network is left with sockets that look open and aren't.
     this.open = function () {
       if (self.dead || self.ws) return;
       clearTimeout(self.timer);
@@ -12906,26 +12916,35 @@ var Net = (function () {
       try { ws = protos ? new WebSocket(h.url ? h.url() : url, protos) : new WebSocket(h.url ? h.url() : url); } catch (e) { return self.again(); }
       ws.binaryType = 'arraybuffer';
       self.ws = ws;
-      var slow = setTimeout(function () { if (self.up) return; try { ws.close(); } catch (e) {} lost(); }, 9000);
+      var slow = setTimeout(function () { if (self.up) return; try { ws.close(); } catch (e) {} lost(); }, 6000);
       var lost = function () {
         clearTimeout(slow); clearInterval(self.beat);
         if (self.ws !== ws) return;
         self.ws = null; self.up = false; h.state(); self.again();
       };
       ws.onopen = function () { h.open(ws); };
-      ws.onmessage = function (e) { try { h.message(e.data, ws); } catch (err) { /* a relay's garbage is not our problem */ } };
+      ws.onmessage = function (e) { if (self.ws !== ws) return; self.owed = 0; try { h.message(e.data, ws); } catch (err) { /* a relay's garbage is not our problem */ } };
       ws.onclose = ws.onerror = lost;
     };
     this.ready = function () { self.up = true; self.fails = 0; h.state(); if (h.beat) self.beat = setInterval(function () { self.raw(h.beat()); }, h.every); };
-    this.raw = function (d) { if (self.ws && self.ws.readyState === 1) try { self.ws.send(d); } catch (e) {} };
+    this.raw = function (d) { if (!self.ws || self.ws.readyState !== 1) return; if (!h.mute && !self.owed) self.owed = Date.now(); try { self.ws.send(d); } catch (e) {} };
     this.again = function () {
       if (self.dead) return;
       clearTimeout(self.timer);
-      var wait = self.hop ? 60 : Math.min(45000, 1500 * Math.pow(2, self.fails++)) * (0.7 + Math.random() * 0.6);
+      var wait = self.hop ? 60 : Math.min(20000, 1000 * Math.pow(2, self.fails++)) * (0.7 + Math.random() * 0.6);
       self.hop = false;
       self.timer = setTimeout(self.open, wait);
     };
-    this.kick = function () { if (!self.ws) { self.fails = 0; self.open(); } };
+    this.renew = function () { // never mind the old one: open another now
+      var old = self.ws; self.ws = null; self.up = false; self.owed = 0; self.fails = 0; clearInterval(self.beat);
+      if (old) try { old.close(); } catch (e) {}
+      self.open();
+    };
+    this.kick = function (hard) { // hard = it can't have survived. Otherwise ask it, and don't wait long for the answer.
+      if (!self.ws || hard) return self.renew();
+      if (self.up && h.beat && !h.mute) { self.raw(h.beat()); self.owed = Date.now() - 2700; }
+    };
+    this.test = function (slept) { if (slept && self.owed) self.owed = Date.now(); else if (self.up && self.owed && Date.now() - self.owed > 4000) self.renew(); };
     this.close = function () { self.dead = true; clearTimeout(self.timer); clearInterval(self.beat); if (self.ws) try { self.ws.close(); } catch (e) {} self.ws = null; self.up = false; };
   }
 
@@ -12938,10 +12957,10 @@ var Net = (function () {
   function Mqtt(url, topic, on) {
     var t = 'pkr/' + topic, buf = new Uint8Array(0);
     var s = new Socket(url, ['mqtt'], {
-      state: on.state, every: 25000, beat: function () { return new Uint8Array([0xc0, 0]); },
+      state: on.state, every: 10000, beat: function () { return new Uint8Array([0xc0, 0]); },
       open: function () {
         buf = new Uint8Array(0);
-        s.raw(mqttPacket(0x10, [mqttStr('MQTT'), new Uint8Array([4, 2, 0, 60]), mqttStr('pk' + hex(rand(9)))]));
+        s.raw(mqttPacket(0x10, [mqttStr('MQTT'), new Uint8Array([4, 2, 0, 40]), mqttStr('pk' + hex(rand(9)))]));
       },
       message: function (d) {
         buf = D.concat([buf, new Uint8Array(d)]);
@@ -12964,9 +12983,10 @@ var Net = (function () {
   }
   function Nostr(url, topic, on) {
     var sk = N.schnorr.utils.randomSecretKey(), pk = hex(N.schnorr.getPublicKey(sk)), KIND = 25050; // throwaway identity
+    var ask = function () { return JSON.stringify(['REQ', 'p', { kinds: [KIND], '#x': [topic] }]); }; // always answered, so it doubles as "are you there?"
     var s = new Socket(url, null, {
-      state: on.state,
-      open: function () { s.raw(JSON.stringify(['REQ', 'p', { kinds: [KIND], '#x': [topic] }])); s.ready(); },
+      state: on.state, every: 20000, beat: ask,
+      open: function () { s.raw(ask()); s.ready(); },
       message: function (d) { var m = JSON.parse(d); if (m[0] === 'EVENT' && m[2] && m[2].kind === KIND && m[2].pubkey !== pk) on.message(m[2].content); }
     });
     s.send = function (text) {
@@ -12982,7 +13002,7 @@ var Net = (function () {
     var SLOTS = 10, slot = 0, token = hex(rand(8)), where = {};
     var name = function (i) { return 'pkr' + topic.slice(0, 20) + '-' + i; };
     var s = new Socket(url, null, {
-      state: on.state, every: 5000, beat: function () { return '{"type":"HEARTBEAT"}'; },
+      state: on.state, every: 5000, mute: true, beat: function () { return '{"type":"HEARTBEAT"}'; },
       url: function () { return url + '?key=peerjs&id=' + name(slot) + '&token=' + token + '&version=1.5.4'; },
       open: function () {},
       message: function (d, ws) {
@@ -13020,34 +13040,43 @@ var Net = (function () {
       a.open();
       return a;
     }).filter(Boolean);
-    this.send = function (msg, to) {
+    this.send = function (msg, to, only) { // only(relay, i): leave out to use them all
       var id = D.b64(rand(9)), nonce = rand(24);
       seen.set(id, 1);
       var text = D.b64(D.concat([nonce, N.xchacha20poly1305(o.keys.key, nonce).encrypt(enc.encode(JSON.stringify({ i: id, m: msg })))]));
-      self.list.forEach(function (a) { if (a.up) a.send(text, to); });
+      self.list.forEach(function (a, i) { if (a.up && (!only || only(a, i))) a.send(text, to); });
     };
     this.up = function () { return self.list.filter(function (a) { return a.up; }).length; };
-    this.kick = function () { self.list.forEach(function (a) { a.kick(); }); };
+    this.kick = function (hard) { self.list.forEach(function (a) { a.kick(hard); }); };
+    this.test = function (slept) { self.list.forEach(function (a) { a.test(slept); }); };
+    this.mask = function () { return self.list.reduce(function (m, a, i) { return a.up ? m | 1 << i : m; }, 0); };
     this.close = function () { self.list.forEach(function (a) { a.close(); }); };
   }
 
   /* ---------- WebRTC links ---------- */
   var CHUNK = 14000, TRY_MS = 15000;
+  var QUIET = 3500;   // a direct link this quiet (two missed pings) isn't trusted: use both roads
+  var HEARD = 8000;   // someone heard through the relays this recently can be reached that way
 
-  function Links(o) { // {me, sign(payload)->env, check(env), mesh, ice, code, wanted()->ids, name}
+  function Links(o) { // {me, sk, sign(payload)->env, check(env), mesh, ice, code, wanted()->ids, name}
     this.o = o; this.p = {}; this.guest = {}; this.bus = null; this.lastHi = 0; this.his = 0; this.dead = false;
     this.boot = D.b64(rand(6)); this.seen = new Map();
+    this.out = new Map(); this.sent = 0; this.probed = 0; this.ticked = Date.now(); this.parts = {}; this.pair = {};
   }
   var L = Links.prototype;
+  function brief(id) { return id.slice(0, 10); }
   function newer(a, b) { return a.gen !== b.gen ? a.gen > b.gen : a.aid > b.aid; }
 
   L.peer = function (id) {
-    return this.p[id] || (this.p[id] = { id: id, atts: {}, act: null, gen: 0, next: 0, fails: 0, since: Date.now(), hi: 0 });
+    return this.p[id] || (this.p[id] = { id: id, atts: {}, act: null, gen: 0, next: 0, fails: 0, since: Date.now(), hi: 0, heard: 0, doubt: 0, n: 0 });
   };
+  L.direct = function (id) { var a = this.p[id] && this.p[id].act; return !!a && a.dc.readyState === 'open' && Date.now() - a.rx < QUIET; };
+  L.relayed = function (id) { var p = this.p[id]; return !!p && Date.now() - p.heard < HEARD; };
   L.start = function (keys, relays) {
     var self = this;
     this.bus = new Bus({ keys: keys, relays: relays, onMessage: function (e) { self.onEnv(e, true); }, onState: function () {
       if (self.bus && !self.o.mesh.linked().length) { self.lastHi = 0; } // a relay just came up: say hello there too
+      self.probed = 0;
       self.o.changed();
     } });
   };
@@ -13055,6 +13084,7 @@ var Net = (function () {
   L.onEnv = function (env, viaBus) {
     if (!Array.isArray(env) || typeof env[1] !== 'string' || env[0] === this.o.me) return false;
     var a; try { a = JSON.parse(env[1]); } catch (e) { return false; }
+    if (a[0] === 'r') { if (viaBus) this.onMail(env, a); return true; }
     if (a[0] !== 'hi' && a[0] !== 'rtc') return false;
     var key = String(env[2]).slice(0, 24);
     if (this.seen.has(key) || (a[0] === 'rtc' && a[1] !== this.o.me) || !this.o.check(env)) return true;
@@ -13064,19 +13094,18 @@ var Net = (function () {
     return true;
   };
   L.hello = function () {
+    var self = this;
     this.lastHi = Date.now(); this.his++;
-    if (this.bus) this.bus.send(this.o.sign(['hi', { b: this.boot, l: this.o.mesh.linked().map(function (x) { return x.slice(0, 10); }) }, D.b64(rand(6))]));
+    if (this.bus) this.bus.send(this.o.sign(['hi', { b: this.boot, l: Object.keys(this.p).filter(function (x) { return self.p[x].act; }).map(brief) }, D.b64(rand(6))]));
   };
   L.onHi = function (id, d) {
-    var p = this.peer(id), now = Date.now(), fresh = p.boot !== d.b;
-    if (fresh) { // they reloaded: whatever we had with them is gone
-      var had = p.boot; p.boot = d.b; p.fails = 0;
-      if (had) this.closeAll(p);
-    }
+    var p = this.peer(id), now = Date.now();
+    this.booted(p, d.b);
     p.hi = now;
-    if (this.o.mesh.isLinked(id)) {
+    if (viaBus && !this.direct(id)) this.o.mesh.isLinked(id) ? this.o.mesh.ping(id) : this.post(id, this.o.mesh.frame(now)); // be heard before a direct link exists
+    if (p.act) {
       // We think we're connected; if they don't, our end is a leftover from before they reloaded.
-      if (!Array.isArray(d.l) || d.l.indexOf(this.o.me.slice(0, 10)) >= 0 || !p.act || now - p.act.openAt < 2500) return;
+      if (!Array.isArray(d.l) || d.l.indexOf(brief(this.o.me)) >= 0 || now - p.act.openAt < 2500) return;
       this.closeAll(p);
     }
     var self = this;
@@ -13101,7 +13130,7 @@ var Net = (function () {
     var at = { id: id, aid: aid, gen: gen, mine: mine, pc: pc, open: false, at: Date.now(), late: [], sent: false, wait: [], parts: {} };
     if (p) { p.atts[aid] = at; p.gen = Math.max(p.gen, gen); }
     var dc = at.dc = pc.createDataChannel('t', { negotiated: true, id: 0 });
-    dc.onopen = function () { at.open = true; at.openAt = Date.now(); self.settle(at.id); };
+    dc.onopen = function () { at.open = true; at.openAt = at.rx = Date.now(); self.settle(at.id); };
     dc.onclose = function () { self.drop(at); };
     dc.onmessage = function (e) { self.data(at, e.data); };
     pc.onconnectionstatechange = function () { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') self.drop(at); };
@@ -13159,7 +13188,7 @@ var Net = (function () {
       p.fails = 0; p.next = 0;
       this.o.mesh.up(id);
       setTimeout(function () { Object.keys(p.atts).forEach(function (k) { var a = p.atts[k]; if (p.act && a !== p.act && newer(p.act, a)) self.drop(a); }); }, 4000);
-    } else { this.o.mesh.down(id); }
+    } else if (!this.relayed(id)) this.o.mesh.down(id);
     this.o.changed();
   };
   L.drop = function (at) {
@@ -13172,11 +13201,86 @@ var Net = (function () {
     var p = this.peer(at.id);
     delete p.atts[at.aid];
     if (was) { if (!p.next) p.next = Date.now() + 100 + Math.random() * 500; this.settle(at.id); }
-    else if (!p.act && at.mine) { p.fails++; p.next = Date.now() + Math.min(15000, 800 * Math.pow(1.8, p.fails)) * (0.6 + Math.random() * 0.8); }
+    else if (!p.act && at.mine) { p.fails++; p.next = Date.now() + Math.min(this.relayed(at.id) ? 60000 : 15000, 800 * Math.pow(1.8, p.fails)) * (0.6 + Math.random() * 0.8); }
   };
   L.closeAll = function (p) { var self = this; Object.keys(p.atts).forEach(function (k) { self.drop(p.atts[k]); }); };
 
+  /* ---------- the second road: the game itself, through the relays ----------
+     One signed packet holds whatever is due to whoever needs it. Everyone at the table can read
+     the envelopes the game floods anyway. Anything meant for one person is sealed to them. */
   L.send = function (id, obj) {
+    var p = this.p[id];
+    if (!this.direct(id) || (p && Date.now() < p.doubt)) this.post(id, obj);
+    this.straight(id, obj);
+  };
+  L.key = function (id) {
+    return this.pair[id] || (this.pair[id] = D.sha('pair', N.secp256k1.getSharedSecret(this.o.sk, D.concat([new Uint8Array([2]), D.unb64(id)])).slice(1)));
+  };
+  L.post = function (id, f) {
+    if (!this.bus || f[0] === 'o' || !this.bus.up()) return;
+    if (f[0] === 'm') { var nonce = rand(24); f = ['z', D.b64(D.concat([nonce, N.xchacha20poly1305(this.key(id), nonce).encrypt(enc.encode(JSON.stringify(f)))]))]; }
+    var s = JSON.stringify(f), x = this.out.get(s), self = this;
+    if (x) { if (x.to.indexOf(id) < 0) x.to.push(id); } else this.out.set(s, { to: [id], f: f });
+    if (!this.mt) this.mt = setTimeout(function () { self.mt = 0; self.mail(); }, 20); // gather what belongs together
+  };
+  L.mail = function () {
+    var self = this, items = [], size = 0, to = {};
+    if (this.dead || !this.bus) return;
+    var go = function () { if (items.length) self.packet(items, Object.keys(to), size); items = []; size = 0; to = {}; };
+    var put = function (ids, f, n) { if (size + n > 20000) go(); items.push([ids.map(brief), f]); size += n; ids.forEach(function (i) { to[i] = 1; }); };
+    this.out.forEach(function (x, s) {
+      if (s.length <= 16000) return put(x.to, x.f, s.length);
+      var b = D.b64(enc.encode(s)), mid = D.b64(rand(6)), n = Math.ceil(b.length / 16000);
+      for (var i = 0; i < n; i++) put(x.to, ['#', mid, i, n, b.slice(i * 16000, (i + 1) * 16000)], 16000);
+    });
+    this.out.clear(); go();
+  };
+  L.packet = function (items, to, size) {
+    var self = this, use = {}, list = this.bus.list, has = function (id, i) { var m = self.peer(id).mask; return !m || m >> i & 1; };
+    var some = function (kind, most) { list.forEach(function (a, i) { if (a.up && a.kind === kind && most > 0 && to.some(function (id) { return has(id, i); })) { use[i] = 1; most--; } }); };
+    some('mqtt', size > 6000 ? 2 : 3); // built for this. The others are for whoever can't be reached that way.
+    ['peerjs', 'nostr'].forEach(function (kind) { if (!to.every(function (id) { return list.some(function (a, i) { return use[i] && has(id, i); }); })) some(kind, 2); });
+    var lost = Object.keys(this.p).filter(function (id) { return !self.direct(id); }).map(brief);
+    this.sent = Math.max(Date.now(), this.sent + 1);
+    this.bus.send(this.o.sign(['r', this.sent, this.boot, this.bus.mask(), lost, items]), to.length === 1 ? to[0] : undefined, Object.keys(use).length ? function (a, i) { return use[i]; } : null);
+  };
+  L.onMail = function (env, a) { // [_, number, boot, which relays they're on, who they have no direct link with, items]
+    var id = env[0], me = brief(this.o.me), p, now = Date.now(), self = this, was, n = a[1];
+    if (!Array.isArray(a[4]) || !Array.isArray(a[5]) || !(n > 0) || (this.p[id] && n < this.p[id].n - 10000)) return; // too old: a relay repeating itself
+    var mine = a[5].filter(function (x) { return Array.isArray(x) && Array.isArray(x[0]) && x[0].indexOf(me) >= 0; }), key = String(env[2]).slice(0, 24);
+    if (!mine.length || this.seen.has(key) || !this.o.check(env)) return;
+    this.seen.set(key, 1);
+    if (this.seen.size > 1000) this.seen.delete(this.seen.keys().next().value);
+    p = this.peer(id); was = this.relayed(id);
+    this.booted(p, a[2]);
+    p.n = Math.max(p.n, n); p.hi = p.heard = now; p.mask = a[3];
+    if (a[4].indexOf(me) >= 0) p.doubt = now + 4000; // our direct link isn't working from their side
+    if (!this.o.mesh.isLinked(id)) { p.next = Math.min(p.next, now + 200); this.o.mesh.up(id); } else if (!was) this.o.mesh.ping(id);
+    mine.forEach(function (x) {
+      var f = x[1];
+      try {
+        if (f[0] === '#') f = self.piece(id, f);
+        if (f && f[0] === 'z') { var u = D.unb64(f[1]); f = JSON.parse(dec.decode(N.xchacha20poly1305(self.key(id), u.subarray(0, 24)).decrypt(u.subarray(24)))); }
+        else if (f && f[0] === 'm') f = null;
+      } catch (e) { f = null; }
+      if (f) self.o.mesh.recv(id, f);
+    });
+  };
+  L.piece = function (id, f) {
+    var k = id + f[1], n = f[3], i = f[2], now = Date.now(), self = this, b = this.parts[k];
+    if (!(n > 0 && n < 100 && i >= 0 && i < n) || typeof f[4] !== 'string') return null;
+    if (!b) { Object.keys(this.parts).forEach(function (q) { if (now - self.parts[q].at > 20000) delete self.parts[q]; }); b = this.parts[k] = { at: now, n: 0, l: [] }; }
+    if (b.l[i] === undefined) { b.l[i] = f[4]; b.n++; }
+    if (b.n < n) return null;
+    delete this.parts[k];
+    return JSON.parse(dec.decode(D.unb64(b.l.join(''))));
+  };
+  L.booted = function (p, boot) {
+    if (p.boot === boot) return;
+    var had = p.boot; p.boot = boot; p.fails = 0; p.n = 0;
+    if (had) this.closeAll(p); // they reloaded: whatever we had with them is gone
+  };
+  L.straight = function (id, obj) {
     var p = this.p[id], a = p && p.act, s = JSON.stringify(obj);
     if (!a || a.dc.readyState !== 'open') return;
     try {
@@ -13187,6 +13291,7 @@ var Net = (function () {
   };
   L.data = function (at, s) {
     if (typeof s !== 'string' || !at.id) return;
+    at.rx = Date.now();
     if (!at.open) { at.open = true; at.openAt = Date.now(); this.settle(at.id); }
     var text = null;
     if (s[0] === '0') text = s.slice(1);
@@ -13203,8 +13308,11 @@ var Net = (function () {
   };
 
   L.tick = function () {
-    var self = this, now = Date.now(), m = this.o.mesh, lonely = !m.linked().length, missing = false;
+    var self = this, now = Date.now(), m = this.o.mesh, lonely = !m.linked().length, missing = false, probe = [], cut = true, slept = now - this.ticked > 3000;
     if (this.dead) return;
+    if (slept) { this.ticked = now; return this.wake(); }
+    this.ticked = now;
+    if (this.bus) this.bus.test(false);
     var ids = {};
     this.o.wanted().forEach(function (id) { ids[id] = 1; });
     Object.keys(m.heard).forEach(function (id) { if (m.age(id) < 20000) ids[id] = 1; }); // friends of friends
@@ -13216,28 +13324,41 @@ var Net = (function () {
         var a = p.atts[k];
         if (!a.open && now - a.at > (a.pc.remoteDescription ? TRY_MS : 5000)) self.drop(a); else if (!a.open) busy = true;
       });
-      if (l) {
+      if (self.direct(id) || now - p.heard < QUIET) cut = false;
+      if (p.act) {
         p.lost = 0;
-        var quiet = now - l.rx;
-        if (quiet > 10000) { Object.keys(p.atts).forEach(function (k) { if (p.atts[k].open) self.drop(p.atts[k]); }); m.down(id); } // open in name only
+        var quiet = now - p.act.rx;
+        if (quiet > QUIET && !self.relayed(id)) probe.push(id);
+        if (quiet > 10000) Object.keys(p.atts).forEach(function (k) { if (p.atts[k].open) self.drop(p.atts[k]); }); // open in name only
         else if (quiet > 5000 && !busy && now >= p.next) { p.next = now + 6000; self.dial(id); }                                     // line up a replacement early
         return;
       }
+      if (!self.relayed(id)) { if (l) m.down(id); probe.push(id); }
       if (!p.lost) p.lost = now;
       if (m.age(id) > 6000) missing = true;
       if (busy || now < p.next) return;
       // The lower id dials. The other end steps in if nothing has come of it.
       if (self.o.me < id || now - p.lost > 6000 + 2000 * p.fails) { p.next = now + 3000; self.dial(id); }
     });
+    // Can't hear a soul? Then it's probably us, so have every socket prove itself.
+    if (cut && Object.keys(ids).length && now - (this.doubted || 0) > 6000) { this.doubted = now; if (this.bus) this.bus.kick(); }
+    // Keep calling anyone we have no road to. If they're asleep, this is what they wake up to.
+    if (probe.length && now - this.probed > (probe.some(function (id) { return !self.p[id].lost || now - self.p[id].lost < 60000; }) ? 2000 : 5000)) {
+      this.probed = now; var f = m.frame(now); probe.forEach(function (id) { self.post(id, f); });
+    }
     var every = lonely ? (this.his < 8 ? 2500 : 6000) : missing ? 15000 : 90000;
     if (now - this.lastHi > every) this.hello();
   };
   /* Back from sleep or a network change: assume nothing, re-establish everything. */
-  L.wake = function () {
-    var self = this;
-    this.his = 0; this.lastHi = 0;
-    if (this.bus) this.bus.kick();
-    Object.keys(this.p).forEach(function (id) { var p = self.p[id]; p.fails = 0; p.next = 0; });
+  L.wake = function (moved) { // moved = the network itself has changed
+    var self = this, now = Date.now(), gap = now - this.ticked, long = moved || gap > 5000; // a phone's sockets rarely outlive that
+    if (this.dead) return;
+    this.his = 0; this.lastHi = 0; this.probed = 0; this.ticked = this.doubted = now;
+    if (this.bus) { this.bus.test(true); this.bus.kick(long); }
+    Object.keys(this.p).forEach(function (id) {
+      var p = self.p[id]; p.fails = 0; p.next = 0;
+      if (p.act) p.act.rx = now - QUIET; // may be fine, but until it answers use both roads
+    });
     this.o.mesh.linked().forEach(function (id) { self.o.mesh.ping(id); });
     this.tick();
   };
@@ -13563,14 +13684,14 @@ var Room = (function () {
       onChange: soon, onEvent: function (a, b) { if (!closed && o.onEvent) o.onEvent(a, b); }
     });
     links = new Net.Links({
-      me: me.id, mesh: mesh, code: o.code, changed: soon, sign: function (x) { var s = JSON.stringify(x); return [me.id, s, sign(s)]; },
+      me: me.id, sk: skb, mesh: mesh, code: o.code, changed: soon, sign: function (x) { var s = JSON.stringify(x); return [me.id, s, sign(s)]; },
       check: function (e) { return verify(e[2], e[1], e[0]); }, ice: o.ice || (params.get('ice') === 'none' ? [] : null),
       wanted: function () { return (core.g ? core.g.players.map(function (x) { return x.id; }) : []).concat(core.people().map(function (x) { return x.id; })); }
     });
     var game = mesh.onEnv; mesh.onEnv = function (e) { if (!links.onEnv(e, false)) game(e); };
     links.start(k, o.relays || (params.get('relays') ? params.get('relays').split(',') : null));
     var wl = null, lock = function () { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (w) { if (closed) w.release(); else wl = w; }).catch(function () {}); };
-    var wake = function () { if (document.visibilityState === 'visible') { links.wake(); core.tick(); lock(); } };
+    var wake = function (e) { if (document.visibilityState === 'visible') { links.wake(e.type === 'online'); core.tick(); lock(); } };
     var bye = function (e) { if (!e.persisted) links.close(); };
     document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake); window.addEventListener('pageshow', wake); window.addEventListener('pagehide', bye); lock();
     var timer = setInterval(function () { mesh.tick(); core.tick(); links.tick(); }, 250), slow = setInterval(soon, 1000);
@@ -15101,12 +15222,12 @@ var Table = (function () {
   var E = typeof Engine !== 'undefined' ? Engine : require('./engine.js');
 
   var REACH = 8000;        // heard from within this = reachable
-  var DROP = 25000;        // unreachable this long = voted away
+  var DROP = 15000;        // unreachable this long = voted away. Coming back is automatic, so be quick
   var DROP_DEAL = 10000;   // ...but don't hold up a deal, nothing is at stake yet
   var STALL = 20000;       // connected but not doing its part of the deal
   var AWAY_TURN = 5000;    // clock for a player already voted away
-  var OVERRIDE = 15000;    // majority lost this long = offer to carry on without
-  var AUTO_OVERRIDE = 25000;
+  var OVERRIDE = 12000;    // majority lost this long = offer to carry on without
+  var AUTO_OVERRIDE = 18000;
   var RESEND = 1200;
   var PREP = 300;          // let the line-up settle this long before preparing the next deck
   var B = 32;              // ballots are round * B + member index; 0 = whoever's turn it is
@@ -15795,8 +15916,8 @@ var Table = (function () {
     return o;
   };
   /* Someone who is out of the game may watch it face up. They ask each player still in the hand,
-     whose phone shows its own cards only to a member the agreed log says is out, and only over their
-     direct link, which is encrypted and tied to both signatures. */
+     whose phone shows its own cards only to a member the agreed log says is out, and only by tell(), which nobody else
+     can read: it goes over the direct link or, through a relay, sealed to them. */
   p.peek = function () { var X = this.X; return X && this.peeks && this.peeks.hid === X.hid && E.out(this.chain.S, this.mid()) ? this.peeks.o : {}; };
   p.askPeek = function () {
     var S = this.chain.S, h = S.hand, X = this.X, now = this.now(), self = this;
@@ -16512,7 +16633,7 @@ var Friends = (function () {
       onChange: function () { watch(); soon(); }, onEvent: tell
     });
     links = new Net.Links({
-      me: me.id, mesh: mesh, code: code, changed: soon,
+      me: me.id, sk: skb, mesh: mesh, code: code, changed: soon,
       sign: function (x) { var s = JSON.stringify(x); return [me.id, s, sign(k.tid + '|' + s)]; },
       check: function (e) { return verify(e[2], k.tid + '|' + e[1], e[0]); },
       ice: params.get('ice') === 'none' ? [] : null,
@@ -16615,7 +16736,7 @@ var Friends = (function () {
       if (t.chain && sitting() && t.mine().name !== E.cleanName(me.name) && !t.pending('name')) t.request('name', { name: me.name });
       if (++beat % 5 === 0) soon();
     }, 200);
-    var wake = function () { if (document.visibilityState === 'visible') { links.wake(); t.tick(); } else t.save(true); };
+    var wake = function (e) { if (document.visibilityState === 'visible') { links.wake(e.type === 'online' || e.type === 'change'); t.tick(); } else t.save(true); };
     var hide = function (e) { t.save(true); if (!e.persisted) links.close(); }; // tell the others now, don't make them guess
     var net = navigator.connection && navigator.connection.addEventListener ? navigator.connection : null;
     document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake); window.addEventListener('pageshow', wake); window.addEventListener('pagehide', hide); if (net) net.addEventListener('change', wake);
@@ -17202,7 +17323,7 @@ var Friends = (function () {
     S.members.forEach(function (m, i) {
       if (m.left || i === t.mid()) return;
       var l = G.mesh.links[m.id], here = G.mesh.age(m.id) < 7000, via = G.mesh.via[m.id], v = via && S.members[Engine.indexOfId(S, via)];
-      rows.push([i, m.name, l && here ? 'Direct' + (l.rtt !== null ? ', ' + l.rtt + ' ms' : '') : here ? 'Through ' + (v ? v.name : 'someone else') : m.on ? 'Reconnecting…' : 'Away', !m.on && !(Engine.live(S) && Engine.rosterIdx(S, i) >= 0)]);
+      rows.push([i, m.name, l && here && !G.room.links.direct(m.id) ? 'Through the internet' : l && here ? 'Direct' + (l.rtt !== null ? ', ' + l.rtt + ' ms' : '') : here ? 'Through ' + (v ? v.name : 'someone else') : m.on ? 'Reconnecting…' : 'Away', !m.on && !(Engine.live(S) && Engine.rosterIdx(S, i) >= 0)]);
     });
     if (!changed('links', rows) && ul.children.length) return;
     ul.textContent = '';

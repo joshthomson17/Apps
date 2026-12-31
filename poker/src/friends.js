@@ -100,7 +100,7 @@ var Friends = (function () {
       onChange: function () { watch(); soon(); }, onEvent: tell
     });
     links = new Net.Links({
-      me: me.id, mesh: mesh, code: code, changed: soon,
+      me: me.id, sk: skb, mesh: mesh, code: code, changed: soon,
       sign: function (x) { var s = JSON.stringify(x); return [me.id, s, sign(k.tid + '|' + s)]; },
       check: function (e) { return verify(e[2], k.tid + '|' + e[1], e[0]); },
       ice: params.get('ice') === 'none' ? [] : null,
@@ -203,7 +203,7 @@ var Friends = (function () {
       if (t.chain && sitting() && t.mine().name !== E.cleanName(me.name) && !t.pending('name')) t.request('name', { name: me.name });
       if (++beat % 5 === 0) soon();
     }, 200);
-    var wake = function () { if (document.visibilityState === 'visible') { links.wake(); t.tick(); } else t.save(true); };
+    var wake = function (e) { if (document.visibilityState === 'visible') { links.wake(e.type === 'online' || e.type === 'change'); t.tick(); } else t.save(true); };
     var hide = function (e) { t.save(true); if (!e.persisted) links.close(); }; // tell the others now, don't make them guess
     var net = navigator.connection && navigator.connection.addEventListener ? navigator.connection : null;
     document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake); window.addEventListener('pageshow', wake); window.addEventListener('pagehide', hide); if (net) net.addEventListener('change', wake);

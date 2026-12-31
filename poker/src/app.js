@@ -554,7 +554,7 @@
     S.members.forEach(function (m, i) {
       if (m.left || i === t.mid()) return;
       var l = G.mesh.links[m.id], here = G.mesh.age(m.id) < 7000, via = G.mesh.via[m.id], v = via && S.members[Engine.indexOfId(S, via)];
-      rows.push([i, m.name, l && here ? 'Direct' + (l.rtt !== null ? ', ' + l.rtt + ' ms' : '') : here ? 'Through ' + (v ? v.name : 'someone else') : m.on ? 'Reconnecting…' : 'Away', !m.on && !(Engine.live(S) && Engine.rosterIdx(S, i) >= 0)]);
+      rows.push([i, m.name, l && here && !G.room.links.direct(m.id) ? 'Through the internet' : l && here ? 'Direct' + (l.rtt !== null ? ', ' + l.rtt + ' ms' : '') : here ? 'Through ' + (v ? v.name : 'someone else') : m.on ? 'Reconnecting…' : 'Away', !m.on && !(Engine.live(S) && Engine.rosterIdx(S, i) >= 0)]);
     });
     if (!changed('links', rows) && ul.children.length) return;
     ul.textContent = '';

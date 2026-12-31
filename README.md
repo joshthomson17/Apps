@@ -110,7 +110,8 @@ taking the game with them.
 | **Who decides?** | A majority, for every single entry (`table.js`: single-decree Paxos per log entry, signed votes). The player to act proposes directly, so a bet settles in one round trip. |
 | **Who deals?** | Nobody. Every player shuffles and re-encrypts the deck in turn and proves the shuffle honest in zero knowledge (`deck.js`: threshold ElGamal with Terelius-Wikström proofs). Any majority can open a card together; fewer cannot. |
 | **Finding each other** | Encrypted hellos over eight public relays on three unrelated networks (MQTT, Nostr, PeerJS). One working relay is enough. With none, two phones can pair by QR code. |
-| **Broken links** | Messages route through mutual peers, and new links are negotiated through the mesh, so a running table needs no server at all. |
+| **Broken links** | Two roads between any two phones. If the direct link is missing or quiet for 3.5 seconds, the game carries on over the same public relays, signed and encrypted under the table code (anything for one player only is sealed to them), while a new direct link is built. Sockets that look open but died while the phone slept are replaced on waking, so rejoining takes about as long as opening a socket. |
+| **No relays either** | Messages route through mutual peers, and new links are negotiated through them, so a running table survives losing every relay. |
 
 The next deck is shuffled in the background while players read the last result, so a new
 hand normally appears within a moment. Its name is fixed by the previous hand and the
@@ -165,7 +166,7 @@ board and the betting. `bot.js` is never given the deck.
 - More than half of a hand's players colluding with modified apps could see cards. That is the price of surviving dropouts.
 - Once someone is out of the game for good, the other phones show them their cards, so they can watch the rest face up. A late arrival never sees them. Someone who is out could still whisper.
 - Heads-up, both phones are needed to open a card.
-- Two phones on networks that both block direct connections rely on PeerJS's free TURN relay or on a third player to pass messages.
+- Two phones on networks that both block direct connections play through the public relays, which see only encrypted traffic, its size and its timing.
 - Clearing browser data loses your seat (you rejoin as a new player). Play chips only.
 
 ### Development
@@ -180,7 +181,7 @@ poker/src/bot.js     how the computer players decide (pure)
 poker/src/app.js     draws the table, starts the shell
 poker/src/fx.js      chip and card animation (decorative only)
 shared/mesh.js       gossip and relaying between players
-shared/net.js        WebRTC links, public relays, QR pairing
+shared/net.js        WebRTC links, the public relays as a second road, QR pairing
 vendor/noble.min.js  @noble/curves 2.5.2, hashes and ciphers (MIT, Paul Miller), bundled with esbuild
 ```
 
@@ -189,6 +190,8 @@ node tools/poker_engine_test.cjs     # rules, side pots, 20,000-hand soak
 node tools/poker_deck_test.cjs       # dealing, and that cheating is rejected
 node tools/poker_sim.cjs 1 40 10     # chaos: seed, runs, simulated minutes each
 node tools/poker_e2e.mjs             # real browsers and WebRTC (needs Playwright)
+node tools/poker_e2e.mjs asleep moved apart   # only the ways a phone's connection dies
+APART=1 node tools/yahtzee_friends_e2e.mjs     # any friends test, with no direct links at all
 node tools/poker_solo_test.cjs       # computer players: legal, fair, and better at each level
 node tools/poker_solo_e2e.mjs        # playing the computer, offline, in a real browser
 ```

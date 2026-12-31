@@ -1,6 +1,6 @@
 // End-to-end test in real browsers: real WebRTC, real cards, separate profiles.
 // Runs its own tiny Nostr relay so it needs no internet. Needs Playwright + Chromium.
-//   node tools/poker_e2e.mjs [scenario ...] [--shots DIR]     scenarios: play feel tour drop headsup comings blackout reload ahead all pair
+//   node tools/poker_e2e.mjs [scenario ...] [--shots DIR]     scenarios: play feel tour drop headsup comings blackout reload asleep moved apart ahead all pair
 import assert from 'assert';
 import { phones, sleep } from './phones.mjs';
 
@@ -11,21 +11,21 @@ const copied = (x) => x.pg.evaluate(() => { let t; navigator.clipboard.writeText
 
 class Game {
   constructor(name) { this.name = name; this.p = []; }
-  async open(n) { this.t = await phones('poker', { shots }); this.url = this.t.url; for (let i = 0; i < n; i++) await this.add(i); }
+  async open(n, fragile) { this.t = await phones('poker', { shots, fragile }); this.url = this.t.url; for (let i = 0; i < n; i++) await this.add(i); }
   watch(x) { x.pg.on('console', (m) => { if (m.type() === 'warning' && /table|crypto/.test(m.text())) this.t.errors.push(x.n + ': ' + m.text()); }); }
   async add(i, vp) { const x = await this.t.add(NAMES[i], vp); x.i = i; this.p[i] = x; this.watch(x); return x; }
   async tab(x) { await this.t.revive(x); this.watch(x); }
   async friends(x, how) { await x.pg.goto(this.url); await b(x, 'Play with friends'); await x.pg.fill('#name', x.n); await b(x, how); }
   /* Set up a game and get everyone into the room. go() then presses Start game. */
   async start(n, cfg = {}) {
-    await this.open(n); const a = this.p[0]; await this.friends(a, 'Start a game'); await a.pg.click(`.seg[data-k=type] button:nth-child(${cfg.tour ? 1 : 2})`); if (cfg.shot || cfg.tour) { await sleep(300); await this.shot(0, 'new'); }
+    await this.open(n, cfg.fragile); if (cfg.apart) for (const x of this.p) await x.ctx.addInitScript(() => { Cut.direct = true; }); const a = this.p[0]; await this.friends(a, 'Start a game'); await a.pg.click(`.seg[data-k=type] button:nth-child(${cfg.tour ? 1 : 2})`); if (cfg.shot || cfg.tour) { await sleep(300); await this.shot(0, 'new'); }
     await a.pg.locator('select[data-k=turn]').selectOption({ label: '15 seconds' }); await b(a, 'Start game'); await a.pg.waitForSelector('.code-big');
     this.code = (await a.pg.textContent('.code-big')).trim(); this.link = this.url + '#t=' + this.code.replace('-', ''); if (cfg.shot) { await sleep(300); await this.shot(0, 'invite'); }
     await Promise.all(this.p.slice(1).map((x) => this.enter(x))); await this.until(() => this.all((s) => s.members === n && s.links === n - 1), 25000, 'full mesh');
   }
   async enter(x) { await this.friends(x, 'Join a game'); await x.pg.fill('#code', this.code); await b(x, 'Join game'); }
   async go(i = 0) { await this.p[i].pg.locator('.sheet .btn:enabled', { hasText: 'Start game' }).click({ timeout: 9000 }); await Promise.all(this.live().map((x) => x.pg.waitForSelector('#game.on'))); await this.until(async () => (await Promise.all(this.live().map((x) => x.pg.isVisible('.sheet')))).every((v) => !v), 3000, 'the sheets to close'); }
-  st(x) { return x.pg.evaluate(() => { const g = window.PokerDebug.g, t = g && g.table, S = t && t.S(); if (!S) return { links: g ? g.mesh.linked().length : -1 }; const h = S.hand; return { seq: S.seq, head: t.chain.head, hn: S.hn, members: S.members.filter((m) => !m.left).length, on: S.members.filter((m) => m.on).length, links: g.mesh.linked().length, phase: h && h.phase, hid: h && h.id, hole: t.X && t.X.hole, seat: t.seat(), turn: h ? h.turn : -1, cur: h && h.cur, chips: Engine.chips(S), me: t.mine() && { on: t.mine().on, stack: t.mine().stack }, relays: g.links.bus.up(), stuck: !!t.stuck() }; }).catch(() => ({})); }
+  st(x) { return x.pg.evaluate(() => { const g = window.PokerDebug.g, t = g && g.table, S = t && t.S(); if (!S) return { links: g ? g.mesh.linked().length : -1 }; const h = S.hand; return { seq: S.seq, head: t.chain.head, hn: S.hn, members: S.members.filter((m) => !m.left).length, on: S.members.filter((m) => m.on).length, links: g.mesh.linked().length, phase: h && h.phase, hid: h && h.id, hole: t.X && t.X.hole, seat: t.seat(), turn: h ? h.turn : -1, cur: h && h.cur, chips: Engine.chips(S), me: t.mine() && { on: t.mine().on, stack: t.mine().stack }, relays: g.links.bus.up(), fresh: S.members.every((m) => m.left || g.mesh.age(m.id) < 2500), stuck: !!t.stuck() }; }).catch(() => ({})); }
   live() { return this.p.filter((x) => x.up); }
   async all(f) { const s = await Promise.all(this.live().map((x) => this.st(x))); this.last = s; return s.every(f); }
   async until(f, ms, what) { const end = Date.now() + ms, s = Date.now(); while (Date.now() < end) { if (await f()) { return Date.now() - s; } await new Promise((r) => setTimeout(r, 120)); } throw new Error(`${this.name}: timed out waiting for ${what}: ${JSON.stringify(this.last)}`); }
@@ -82,8 +82,9 @@ const S = {
     await press(d, /^Call/); await g.until(() => g.all((s) => s.phase === 'river' && s.turn >= 0), 9000, 'the river'); await sleep(400); await pick(d, 'Check'); await pick(d, 'Check'); if (await on(d)) throw new Error('could not take it back'); await press(sb, /^Check/); await sleep(900); await g.all(() => true); if (g.last[d.i].turn !== g.last[d.i].seat) throw new Error('played a choice that was taken back');
     log('ahead: a bet drops a planned check, and choices can be taken back'); await g.play(g.hand(2), 20000, 'the next hand'); for (const x of g.p) if (await on(x)) throw new Error('a choice carried into the next hand'); await g.agree(); await g.done();
   },
-  async peek() { // out of the tournament: the rest is played face up for you, and only you
-    const g = new Game('peek'); await g.start(4, { tour: true }); await g.go(); await g.until(() => g.all((s) => s.phase === 'pre' && s.hole), 20000, 'deal');
+  async peekfar() { await S.peek(1); }, // the same with every card shown through the relays, sealed
+  async peek(apart) { // out of the tournament: the rest is played face up for you, and only you
+    const g = new Game('peek'); await g.start(4, { tour: true, fragile: 1, apart }); await g.go(); await g.until(() => g.all((s) => s.phase === 'pre' && s.hole), 20000, 'deal');
     const act = (x, how) => x.pg.evaluate((how) => { const t = window.PokerDebug.g.table, S = t.S(), h = S.hand, i = t.seat(); if (i < 0 || !Engine.live(S) || h.turn !== i || !t.X || !t.X.hole || t.pendingAct(i)) return; const o = Engine.options(S, i); if (how === 'in') t.act(o.raise ? 'raise' : o.check ? 'check' : 'call', o.max); else t.act(o.check ? 'check' : 'fold'); }, how);
     const outs = () => Promise.all(g.p.map((x) => x.pg.evaluate(() => { const t = window.PokerDebug.g.table; return Engine.out(t.S(), t.mid()); })));
     for (const end = Date.now() + 90000; ;) { const o = await outs(), who = g.p.filter((x, i) => !o[i]); if (o.some(Boolean)) break; assert(Date.now() < end, 'nobody went out'); assert(who.length > 1); await Promise.all(g.p.map((x, i) => act(x, i < 2 ? 'in' : 'out'))); await sleep(100); } // two of them go all in until one is out
@@ -128,6 +129,24 @@ const S = {
     await g.play(g.hand(2), 50000, 'hand 2 with no servers'); await g.p[1].pg.evaluate(() => { const L = window.PokerDebug.g.links; const p = Object.values(L.p).find((q) => q.act); p.act.pc.close(); L.drop(p.act); });
     await g.until(async () => !(await g.all((s) => s.links === 3)), 5000, 'link to go down'); const d = await g.play(() => g.all((s) => s.links === 3), 20000, 'link re-made through the mesh'); log(`blackout: severed link re-made through other players in ${(d / 1000).toFixed(1)}s, no servers involved`);
     await g.play(g.hand(3), 50000, 'hand 3'); await g.agree(); await g.done();
+  },
+  async asleep() { // phones locked for a while: everything they had open is dead, and nothing says so
+    const g = new Game('asleep'); await g.start(4, { fragile: 1 }); await g.go(); await g.play(() => g.all((s) => s.phase === 'flop'), 30000, 'flop');
+    const nap = async (who, ms) => {
+      const s = Date.now(), wake = (x) => x.pg.evaluate((ms) => { Cut.all(); const end = Date.now() + ms; while (Date.now() < end); document.dispatchEvent(new Event('visibilitychange')); }, ms);
+      await Promise.all(who.map((i) => wake(g.p[i]))); const d = await g.until(() => g.all((s, _, a) => s.links === 3 && s.head === a[0].head && s.fresh), 40000, 'everyone back in step');
+      log(`asleep: ${who.length} phone(s) for ${ms / 1000}s, back in step ${(d / 1000).toFixed(1)}s after waking`); return d;
+    };
+    const slow = [await nap([1], 6000), await nap([2], 13000), await nap([0, 3], 9000)].filter((d) => d > 4000);
+    const n = Math.max(...g.last.map((s) => s.hn)); await g.play(g.hand(n + 1), 50000, 'next hand'); await g.agree(); await g.done(); assert(!slow.length, 'too slow');
+  },
+  async moved() { // from wifi to mobile data mid-game: every connection silently stops, with the app still open
+    const g = new Game('moved'); await g.start(3, { fragile: 1 }); await g.go(); await g.play(() => g.all((s) => s.phase === 'pre' && s.hole), 30000, 'cards');
+    await g.p[1].pg.evaluate(() => Cut.all()); await sleep(3000); const d = await g.until(() => g.all((s) => s.links === 2 && s.fresh), 40000, 'hearing each other again'); log(`moved: hearing each other again after ${((d + 3000) / 1000).toFixed(1)}s`);
+    await g.play(g.hand(3), 50000, 'hand 3'); await g.agree(); await g.done(); assert(d < 9000, 'too slow');
+  },
+  async apart() { // networks that never allow a direct link: the whole game goes through the relays
+    const g = new Game('apart'); await g.start(4, { fragile: 1, apart: 1 }); await g.go(); const d = await g.play(g.hand(4), 60000, 'hand 4'); log(`apart: three hands with no direct links at all in ${(d / 1000).toFixed(1)}s`); await g.agree(); await g.done();
   },
   async reload() { // refresh mid-hand: same seat, same cards
     const g = new Game('reload'); await g.start(3); await g.go(); await g.play(() => g.all((s) => s.phase === 'flop' && s.hole), 30000, 'flop');
