@@ -81,9 +81,9 @@ ok('names, turn clock, skipping and finishing', () => {
   g.run(my); assert(g.solo.turnLeft() > 14000 && g.solo.turnLimit() === 15000); g.run((S) => !S.run && !E.live(S)); g.t += 1e5; g.solo.tick(); assert(!E.live(g.solo.S()), 'waits for someone who has wandered off'); assert(!g.solo.mine().sit);
   g.solo.request('run', { run: true }); g.run(my);
   g = game({ stack: 1000, bb: 10, turn: 0 }, 5, 1, 6); g.run((S) => my(S) && !E.options(S, g.solo.seat()).check); g.t += 1e6; g.solo.tick(); assert(my(g.solo.S()), 'no clock: waits for ever');
-  const hn = g.solo.S().hn; g.solo.act('fold'); g.solo.next(); for (let i = 0; i < 9 && g.solo.S().hn === hn; i++) g.solo.tick(); assert.strictEqual(g.solo.S().hn, hn + 1);
+  const hn = g.solo.S().hn; g.solo.act('fold'); assert.deepStrictEqual(g.solo.peek(), {}, 'only folded: no peeking'); g.solo.next(); for (let i = 0; i < 9 && g.solo.S().hn === hn; i++) g.solo.tick(); assert.strictEqual(g.solo.S().hn, hn + 1);
   g = game({ tour: true, stack: 500, bb: 20, up: 5, dbl: true, turn: 0 }, 6, 2, 9); g.run((S) => { if (my(S)) { const o = E.options(S, g.solo.seat()); g.solo.act(o.raise ? 'raise' : o.check ? 'check' : 'call', o.max); } return g.solo.mine().place > 1 || E.champion(S) >= 0; });
-  if (g.solo.mine().place > 1) { g.solo.finish(); for (let i = 0; i < 5000 && g.solo.rush; i++) g.solo.tick(); } assert(E.champion(g.solo.S()) >= 0);
+  if (g.solo.mine().place > 1) { g.run((S) => S.hand.phase === 'pre' && g.solo.seat() < 0); assert.deepStrictEqual(g.solo.peek()[0], g.solo.D.holes[0], 'out: everyone face up'); g.solo.finish(); for (let i = 0; i < 5000 && g.solo.rush; i++) g.solo.tick(); } assert(E.champion(g.solo.S()) >= 0);
   g.solo.request('reset'); g.run(my); assert.strictEqual(g.solo.S().hn, 1); assert(g.errors.every((e) => /^finished/.test(e)));
 });
 

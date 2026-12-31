@@ -84,7 +84,13 @@ class World {
     const l = this.links[this.key(i, j)]; if (!l || !l.on || l.dead) return; l.dead = true; const e = ++l.e;
     this.at(500 + this.R() * 6000, () => { if (l.e !== e) return; l.on = false; for (const [x, y] of [[i, j], [j, i]]) if (this.nodes[x].up) this.nodes[x].mesh.down('P' + y); this.connect(i, j); });
   }
-  send(i, j, o) { const l = this.links[this.key(i, j)]; if (!l || !l.on || l.dead) return; const e = l.e, s = JSON.stringify(o); this.bytes = (this.bytes || 0) + s.length; l.t = Math.max(l.t || 0, this.t + 15 + this.R() * 110); this.at(l.t - this.t, () => { const nd = this.nodes[j]; if (l.e === e && nd.up && !nd.frozen) nd.mesh.recv('P' + i, JSON.parse(s)); }); }
+  send(i, j, o) {
+    if (o[0] === 'm' && o[1].t === 'peeked') { // hands may only be shown to someone who is out, and must be the real ones
+      const t = this.nodes[i].table, S = t.S(), m = S.members[E.indexOfId(S, 'P' + j)]; this.stats.peek = (this.stats.peek || 0) + 1;
+      if (!m || m.stack || S.hand.r.some((q) => S.members[q.m] === m) || (S.cfg.tour ? !(m.place > 1) : S.cfg.rebuy)) this.fatal.push('PEEK: P' + j + ' was shown a hand while still in the game');
+      if (JSON.stringify(o[1].c) !== JSON.stringify(t.X.hole)) this.fatal.push('PEEK: wrong cards');
+    }
+    const l = this.links[this.key(i, j)]; if (!l || !l.on || l.dead) return; const e = l.e, s = JSON.stringify(o); this.bytes = (this.bytes || 0) + s.length; l.t = Math.max(l.t || 0, this.t + 15 + this.R() * 110); this.at(l.t - this.t, () => { const nd = this.nodes[j]; if (l.e === e && nd.up && !nd.frozen) nd.mesh.recv('P' + i, JSON.parse(s)); }); }
   partition(groups) { this.cut = groups; for (let i = 0; i < this.n; i++) for (let j = i + 1; j < this.n; j++) if (groups && groups[i] !== groups[j]) this.sever(i, j); }
   bot(nd) {
     const t = nd.table, S = t.S(); if (!S) return; const R = this.R, m = t.mine();
@@ -94,6 +100,7 @@ class World {
     if (m && !m.left && !S.cfg.tour && m.stack === 0 && !t.pending('rebuy') && !(Engine.live(S) && t.seat() >= 0)) t.request('rebuy');
     if (this.storm && m && !m.left && R() < 0.15) t.request('name', { name: 'n' + Math.floor(R() * 1e6) }); // everyone fights for the next slot
     const st = t.stuck(); if (st && st.ready && R() < 0.05) t.override();
+    if (t.X && this.t % 7 < 1) nd.mesh.linked().forEach((p) => nd.mesh.tell(p, { t: 'peek', x: t.X.hid })); // everyone tries to peek
     const h = S.hand, me = t.seat(); if (!h || h.turn !== me || me < 0 || !t.X || !t.X.hole || nd.idle > this.t) return;
     const k = h.id + h.ai; if (nd.bot.key !== k) { nd.bot = { key: k, next: this.t + 200 + R() * 1500 }; return; }
     if (this.t < nd.bot.next || t.pendingAct(me)) return;

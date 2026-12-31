@@ -163,6 +163,7 @@ board and the betting. `bot.js` is never given the deck.
 ### Limits worth knowing
 
 - More than half of a hand's players colluding with modified apps could see cards. That is the price of surviving dropouts.
+- Once someone is out of the game for good, the other phones show them their cards, so they can watch the rest face up. A late arrival never sees them. Someone who is out could still whisper.
 - Heads-up, both phones are needed to open a card.
 - Two phones on networks that both block direct connections rely on PeerJS's free TURN relay or on a third player to pass messages.
 - Clearing browser data loses your seat (you rejoin as a new player). Play chips only.

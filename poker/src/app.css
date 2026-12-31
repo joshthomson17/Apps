@@ -59,6 +59,7 @@
 .mine { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin-right: 118px; padding: 0 0 6px 16px; height: calc(var(--hw) * 1.42 + 8px); }
 #hole { flex: none; display: flex; --w: var(--hw); width: calc(var(--hw) * 2 + 7px); height: calc(var(--hw) * 1.42); }
 #hole .card:first-child { transform: rotate(-4deg); } #hole .card + .card { margin-left: 3px; transform: rotate(4deg) translateY(2px); }
+.mine.out { margin-right: 0; padding-left: 0; } .mine.out #hole { display: none; } .mine.out #hint { flex: 1; text-align: center; }
 #hole.folded { opacity: .38; }
 #hint { flex: 0 1 130px; min-width: 0; align-self: flex-start; padding-top: calc(var(--hw) * .32); font-size: 14.5px; color: var(--dim); } #hint b { display: block; color: var(--cream); font-size: 15.5px; line-height: 1.25; }
 #acts { padding: 10px 12px 12px; height: 74px; max-width: 620px; width: 100%; margin: 0 auto; }

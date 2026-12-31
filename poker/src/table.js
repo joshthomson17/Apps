@@ -515,6 +515,8 @@ var Table = (function () {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'get') this.onGet(peer, m);
     else if (m.t === 'put') this.onPut(peer, m);
+    else if (m.t === 'peek') this.onPeek(peer, m);
+    else if (m.t === 'peeked') this.onPeeked(peer, m);
   };
   p.onGet = function (peer, m) {
     var c = this.chain, self = this, X = this.X;
@@ -713,6 +715,27 @@ var Table = (function () {
     if (h && X) h.r.forEach(function (q, i) { if (X.open['o' + i + ':']) o[i] = X.open['o' + i + ':']; });
     return o;
   };
+  /* Someone who is out of the game may watch it face up. They ask each player still in the hand,
+     whose phone shows its own cards only to a member the agreed log says is out, and only over their
+     direct link, which is encrypted and tied to both signatures. */
+  p.peek = function () { var X = this.X; return X && this.peeks && this.peeks.hid === X.hid && E.out(this.chain.S, this.mid()) ? this.peeks.o : {}; };
+  p.askPeek = function () {
+    var S = this.chain.S, h = S.hand, X = this.X, now = this.now(), self = this;
+    if (!X || !E.live(S) || h.phase === 'deal' || !E.out(S, this.mid())) return;
+    if (!this.peeks || this.peeks.hid !== X.hid) this.peeks = { hid: X.hid, o: {}, at: 0 };
+    if (now - this.peeks.at < RESEND) return;
+    this.peeks.at = now;
+    h.r.forEach(function (q, i) { if (!q.f && !self.peeks.o[i]) self.net.tell(X.ids[i], { t: 'peek', x: X.hid }); });
+  };
+  p.onPeek = function (peer, m) {
+    var c = this.chain, X = this.X;
+    if (c && X && X.hole && m.x === X.hid && E.live(c.S) && E.out(c.S, E.indexOfId(c.S, peer))) this.net.tell(peer, { t: 'peeked', x: X.hid, c: X.hole });
+  };
+  p.onPeeked = function (peer, m) {
+    var X = this.X, i = X ? X.ids.indexOf(peer) : -1, c = m.c, ok = function (q) { return q === Math.floor(q) && q >= 0 && q < 52; };
+    if (i < 0 || !this.peeks || this.peeks.hid !== m.x || m.x !== X.hid || !Array.isArray(c) || c.length !== 2 || !ok(c[0]) || !ok(c[1]) || c[0] === c[1]) return;
+    this.peeks.o[i] = c.slice(); this.changed();
+  };
   p.showdown = function () {
     var h = this.chain.S.hand, b = this.board(), c = this.shown();
     if (b.length !== 5 || h.r.some(function (q, i) { return !q.f && !c[i]; })) return null;
@@ -752,6 +775,7 @@ var Table = (function () {
       }
       this.prepare();
       this.drive();
+      this.askPeek();
     }
     if (this.dirty && now - this.dirty > 400) this.save(true);
   };

@@ -33,6 +33,7 @@ var Solo = (function () {
     if (h && h.phase === 'show') h.r.forEach(function (q, i) { if (!q.f) o[i] = D.holes[i]; });
     return o;
   };
+  p.peek = function () { return this.D && this.s.hand && this.D.hid === this.s.hand.id && E.out(this.s, this.mid()) ? Object.assign({}, this.D.holes) : {}; }; // once you're out, everyone's cards
   p.turnLimit = function () { var S = this.s; return E.live(S) && S.hand.turn >= 0 && S.cfg.turn ? S.cfg.turn * 1000 : Infinity; };
   p.turnLeft = function () { return this.turnLimit() - (this.now() - Math.max(this.turnAt, this.awake)); };
   /* Is the player only watching? (folded, or knocked out) */

@@ -126,7 +126,7 @@
 
     var bl = h ? [h.sb, h.bb] : Engine.blindsFor(S, Math.max(1, S.hn));
     ui.top(S.hn ? 'Hand ' + S.hn : S.cfg.tour ? 'Tournament' : 'Cash game', (window.innerWidth < 350 ? '' : 'Blinds ') + short(bl[0]) + '/' + short(bl[1]) + (S.hn && !S.run ? ' · paused' : S.run && !over(S) && Engine.blindsFor(S, Math.max(1, S.hn) + S.cfg.up)[1] > bl[1] ? ' · up in ' + (S.cfg.up - (Math.max(1, S.hn) - 1) % S.cfg.up) : ''));
-    var win = settled && h.res.win ? h.res.win : [], shown = t.shown(), hot = [];
+    var win = settled && h.res.win ? h.res.win : [], shown = Object.assign({}, t.peek(), t.shown()), hot = [];
     if (settled && h.res.t === 'show') win.forEach(function (w) { hot = hot.concat(bestFive(h.res.b.concat(h.res.c[w[0]]))); });
 
     var potNow = h && !settled ? Engine.pot(S) : 0;
@@ -299,7 +299,7 @@
       var cs = r && !r.f && h.phase !== 'deal' && k !== mine ? (shown[ri] || (h.phase === 'done' && h.res.t !== 'show' ? null : [null, null])) : null;
       if (changed('c' + k, [cs, hot])) {
         var before = s.had, open = !!cs && cs[0] !== null, deal = cs && !open && !before && !U.first;
-        if (before === 'back' && !cs && r && r.f && live) Fx.muck(s.cards.children, Fx.box($('#pot')));
+        if (before && !cs && r && r.f && live) Fx.muck(s.cards.children, Fx.box($('#pot')));
         s.had = !cs ? '' : open ? 'open' : 'back';
         s.cards.textContent = ''; s.cards.className = 'cards' + (open ? ' show' : '');
         (cs || []).forEach(function (c) { s.cards.appendChild(card(c, c !== null && hot.length ? (hot.indexOf(c) >= 0 ? 'hot' : 'dull') : '')); });
@@ -333,6 +333,7 @@
     if (cs.length && cs[0] !== null) { var hi = cs.slice().sort(function (x, y) { return Engine.rankOf(y) - Engine.rankOf(x); }); txt = b.length ? Engine.describe(Engine.evaluate(b.concat(cs))) : Engine.rankOf(cs[0]) === Engine.rankOf(cs[1]) ? Engine.describe(Engine.evaluate(cs)) : faceText(hi[0]) + ' ' + faceText(hi[1]) + (Engine.suitOf(cs[0]) === Engine.suitOf(cs[1]) ? ' suited' : ''); }
     if (r && r.f) { txt = 'Folded'; sub = ''; }
     var out = t.mine(); if (S.cfg.tour && out && out.place && (U.settled || !r)) txt = 'You finished ' + ui.ordinal(out.place);
+    document.querySelector('.mine').classList.toggle('out', !cs.length && Engine.out(S, t.mid()));
     if (changed('hint', [txt, sub])) { var K = $('#hint'); K.textContent = ''; if (txt) K.appendChild(ui.el('b', '', txt)); if (sub) K.append(sub); }
   }
 
@@ -627,10 +628,10 @@
   var ui = Shell({
     game: 'poker', title: 'Poker', tag: 'Texas Hold’em. Win the last chip.',
     rules: '<p>Make the best five-card hand from your own two cards and the five on the table, or bet so that everyone else folds.</p>' +
-      '<h3>A hand</h3><ul><li>Two players put in the <b>blinds</b>, so there is something to win.</li><li>Everyone gets two cards, then there’s a round of betting. Three more rounds follow, as the <b>flop</b> (three cards), the <b>turn</b> and the <b>river</b> are laid out.</li><li>On your turn: <b>fold</b>, <b>check</b> if there’s nothing to pay, <b>call</b> to match the bet, or <b>raise</b>. Drag the chip up to raise more.</li><li>While you wait you can choose ahead, and it’s done for you when your turn comes. A choice is dropped if someone bets and changes the price, except <b>Check / fold</b> and <b>Call any</b>.</li><li>If two or more are left at the end, they show their cards and the best hand takes the pot.</li></ul>' +
+      '<h3>A hand</h3><ul><li>Two players put in the <b>blinds</b>, so there is something to win.</li><li>Everyone gets two cards, then there’s a round of betting. Three more rounds follow, as the <b>flop</b> (three cards), the <b>turn</b> and the <b>river</b> are laid out.</li><li>On your turn: <b>fold</b>, <b>check</b> if there’s nothing to pay, <b>call</b> to match the bet, or <b>raise</b>. Drag the chip up to raise more.</li><li>While you wait you can choose ahead, and it’s done for you when your turn comes. A choice is dropped if someone bets and changes the price, except <b>Check / fold</b> and <b>Call any</b>.</li><li>Once you’re out of a tournament, you see everyone’s cards while you watch the rest.</li><li>If two or more are left at the end, they show their cards and the best hand takes the pot.</li></ul>' +
       '<h3>Best to worst</h3><ul class="hands"><li><b>Straight flush</b> five in a row, one suit</li><li><b>Four of a kind</b></li><li><b>Full house</b> three and a pair</li><li><b>Flush</b> five of one suit</li><li><b>Straight</b> five in a row</li><li><b>Three of a kind</b></li><li><b>Two pair</b></li><li><b>Pair</b></li><li><b>High card</b></li></ul>' +
       '<h3>Two kinds of game</h3><p>In a <b>tournament</b> everyone starts with the same chips, the blinds go up, and the last one left wins. In a <b>cash game</b> you can come and go, and buy back in.</p>' +
-      '<h3>With friends</h3><p>If you drop out, your seat and chips are kept. You check or fold when your time is up. Nobody can see your cards, not even whoever started the game. With two players, both phones need to stay connected.</p>',
+      '<h3>With friends</h3><p>If you drop out, your seat and chips are kept. You check or fold when your time is up. Nobody still playing can see your cards, not even whoever started the game. Anyone who is out of the game watches the rest face up. With two players, both phones need to stay connected.</p>',
     solo: { fields: fields(true), start: function (v) { solo(config(v)); }, saved: savedSolo, resume: function () { solo(); } },
     friends: {
       max: 8, fields: fields(false), cfg: config, saved: Friends.saved, scanned: paired,

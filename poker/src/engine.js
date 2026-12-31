@@ -117,6 +117,12 @@ var Engine = (function () {
     if (S.cfg.tour) for (var i = 0; i < S.members.length; i++) if (S.members[i].place === 1) return i;
     return -1;
   }
+  /* Beaten, with no way back into this game, so there's no harm in letting them watch every hand
+     face up. Someone who arrived late was never in it and doesn't count: that could be a player's second phone. */
+  function out(S, i) {
+    var m = S.members[i];
+    return !!m && !m.left && m.stack === 0 && m.buy > 0 && rosterIdx(S, i) < 0 && (S.cfg.tour ? m.place > 1 : !S.cfg.rebuy);
+  }
   function rank(S) { // hand out finishing places as players go out
     if (!closed(S) || live(S)) return;
     var bust = surviving(S).filter(function (i) { return S.members[i].stack === 0; });
@@ -533,7 +539,7 @@ var Engine = (function () {
     MAX_SEATS: MAX_SEATS, RANKS: RANKS, rankOf: rankOf, suitOf: suitOf, evaluate: evaluate, cmp: cmp, describe: describe,
     genesis: genesis, apply: apply, voters: voters, quorum: quorum, majority: majority, eligible: eligible, live: live,
     threshold: threshold, helpers: helpers, options: options, pot: pot, chips: chips, indexOfId: indexOfId,
-    rosterIdx: rosterIdx, nextRoster: nextRoster, closed: closed, surviving: surviving, champion: champion, payouts: payouts, blindsFor: blindsFor, normCfg: normCfg, cleanName: cleanName
+    rosterIdx: rosterIdx, nextRoster: nextRoster, closed: closed, surviving: surviving, champion: champion, out: out, payouts: payouts, blindsFor: blindsFor, normCfg: normCfg, cleanName: cleanName
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;

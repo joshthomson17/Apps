@@ -197,6 +197,7 @@ input { user-select: text; -webkit-user-select: text; }
 .mine { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin-right: 118px; padding: 0 0 6px 16px; height: calc(var(--hw) * 1.42 + 8px); }
 #hole { flex: none; display: flex; --w: var(--hw); width: calc(var(--hw) * 2 + 7px); height: calc(var(--hw) * 1.42); }
 #hole .card:first-child { transform: rotate(-4deg); } #hole .card + .card { margin-left: 3px; transform: rotate(4deg) translateY(2px); }
+.mine.out { margin-right: 0; padding-left: 0; } .mine.out #hole { display: none; } .mine.out #hint { flex: 1; text-align: center; }
 #hole.folded { opacity: .38; }
 #hint { flex: 0 1 130px; min-width: 0; align-self: flex-start; padding-top: calc(var(--hw) * .32); font-size: 14.5px; color: var(--dim); } #hint b { display: block; color: var(--cream); font-size: 15.5px; line-height: 1.25; }
 #acts { padding: 10px 12px 12px; height: 74px; max-width: 620px; width: 100%; margin: 0 auto; }
@@ -14647,6 +14648,12 @@ var Engine = (function () {
     if (S.cfg.tour) for (var i = 0; i < S.members.length; i++) if (S.members[i].place === 1) return i;
     return -1;
   }
+  /* Beaten, with no way back into this game, so there's no harm in letting them watch every hand
+     face up. Someone who arrived late was never in it and doesn't count: that could be a player's second phone. */
+  function out(S, i) {
+    var m = S.members[i];
+    return !!m && !m.left && m.stack === 0 && m.buy > 0 && rosterIdx(S, i) < 0 && (S.cfg.tour ? m.place > 1 : !S.cfg.rebuy);
+  }
   function rank(S) { // hand out finishing places as players go out
     if (!closed(S) || live(S)) return;
     var bust = surviving(S).filter(function (i) { return S.members[i].stack === 0; });
@@ -15063,7 +15070,7 @@ var Engine = (function () {
     MAX_SEATS: MAX_SEATS, RANKS: RANKS, rankOf: rankOf, suitOf: suitOf, evaluate: evaluate, cmp: cmp, describe: describe,
     genesis: genesis, apply: apply, voters: voters, quorum: quorum, majority: majority, eligible: eligible, live: live,
     threshold: threshold, helpers: helpers, options: options, pot: pot, chips: chips, indexOfId: indexOfId,
-    rosterIdx: rosterIdx, nextRoster: nextRoster, closed: closed, surviving: surviving, champion: champion, payouts: payouts, blindsFor: blindsFor, normCfg: normCfg, cleanName: cleanName
+    rosterIdx: rosterIdx, nextRoster: nextRoster, closed: closed, surviving: surviving, champion: champion, out: out, payouts: payouts, blindsFor: blindsFor, normCfg: normCfg, cleanName: cleanName
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
@@ -15587,6 +15594,8 @@ var Table = (function () {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'get') this.onGet(peer, m);
     else if (m.t === 'put') this.onPut(peer, m);
+    else if (m.t === 'peek') this.onPeek(peer, m);
+    else if (m.t === 'peeked') this.onPeeked(peer, m);
   };
   p.onGet = function (peer, m) {
     var c = this.chain, self = this, X = this.X;
@@ -15785,6 +15794,27 @@ var Table = (function () {
     if (h && X) h.r.forEach(function (q, i) { if (X.open['o' + i + ':']) o[i] = X.open['o' + i + ':']; });
     return o;
   };
+  /* Someone who is out of the game may watch it face up. They ask each player still in the hand,
+     whose phone shows its own cards only to a member the agreed log says is out, and only over their
+     direct link, which is encrypted and tied to both signatures. */
+  p.peek = function () { var X = this.X; return X && this.peeks && this.peeks.hid === X.hid && E.out(this.chain.S, this.mid()) ? this.peeks.o : {}; };
+  p.askPeek = function () {
+    var S = this.chain.S, h = S.hand, X = this.X, now = this.now(), self = this;
+    if (!X || !E.live(S) || h.phase === 'deal' || !E.out(S, this.mid())) return;
+    if (!this.peeks || this.peeks.hid !== X.hid) this.peeks = { hid: X.hid, o: {}, at: 0 };
+    if (now - this.peeks.at < RESEND) return;
+    this.peeks.at = now;
+    h.r.forEach(function (q, i) { if (!q.f && !self.peeks.o[i]) self.net.tell(X.ids[i], { t: 'peek', x: X.hid }); });
+  };
+  p.onPeek = function (peer, m) {
+    var c = this.chain, X = this.X;
+    if (c && X && X.hole && m.x === X.hid && E.live(c.S) && E.out(c.S, E.indexOfId(c.S, peer))) this.net.tell(peer, { t: 'peeked', x: X.hid, c: X.hole });
+  };
+  p.onPeeked = function (peer, m) {
+    var X = this.X, i = X ? X.ids.indexOf(peer) : -1, c = m.c, ok = function (q) { return q === Math.floor(q) && q >= 0 && q < 52; };
+    if (i < 0 || !this.peeks || this.peeks.hid !== m.x || m.x !== X.hid || !Array.isArray(c) || c.length !== 2 || !ok(c[0]) || !ok(c[1]) || c[0] === c[1]) return;
+    this.peeks.o[i] = c.slice(); this.changed();
+  };
   p.showdown = function () {
     var h = this.chain.S.hand, b = this.board(), c = this.shown();
     if (b.length !== 5 || h.r.some(function (q, i) { return !q.f && !c[i]; })) return null;
@@ -15824,6 +15854,7 @@ var Table = (function () {
       }
       this.prepare();
       this.drive();
+      this.askPeek();
     }
     if (this.dirty && now - this.dirty > 400) this.save(true);
   };
@@ -16110,6 +16141,7 @@ var Solo = (function () {
     if (h && h.phase === 'show') h.r.forEach(function (q, i) { if (!q.f) o[i] = D.holes[i]; });
     return o;
   };
+  p.peek = function () { return this.D && this.s.hand && this.D.hid === this.s.hand.id && E.out(this.s, this.mid()) ? Object.assign({}, this.D.holes) : {}; }; // once you're out, everyone's cards
   p.turnLimit = function () { var S = this.s; return E.live(S) && S.hand.turn >= 0 && S.cfg.turn ? S.cfg.turn * 1000 : Infinity; };
   p.turnLeft = function () { return this.turnLimit() - (this.now() - Math.max(this.turnAt, this.awake)); };
   /* Is the player only watching? (folded, or knocked out) */
@@ -16742,7 +16774,7 @@ var Friends = (function () {
 
     var bl = h ? [h.sb, h.bb] : Engine.blindsFor(S, Math.max(1, S.hn));
     ui.top(S.hn ? 'Hand ' + S.hn : S.cfg.tour ? 'Tournament' : 'Cash game', (window.innerWidth < 350 ? '' : 'Blinds ') + short(bl[0]) + '/' + short(bl[1]) + (S.hn && !S.run ? ' · paused' : S.run && !over(S) && Engine.blindsFor(S, Math.max(1, S.hn) + S.cfg.up)[1] > bl[1] ? ' · up in ' + (S.cfg.up - (Math.max(1, S.hn) - 1) % S.cfg.up) : ''));
-    var win = settled && h.res.win ? h.res.win : [], shown = t.shown(), hot = [];
+    var win = settled && h.res.win ? h.res.win : [], shown = Object.assign({}, t.peek(), t.shown()), hot = [];
     if (settled && h.res.t === 'show') win.forEach(function (w) { hot = hot.concat(bestFive(h.res.b.concat(h.res.c[w[0]]))); });
 
     var potNow = h && !settled ? Engine.pot(S) : 0;
@@ -16915,7 +16947,7 @@ var Friends = (function () {
       var cs = r && !r.f && h.phase !== 'deal' && k !== mine ? (shown[ri] || (h.phase === 'done' && h.res.t !== 'show' ? null : [null, null])) : null;
       if (changed('c' + k, [cs, hot])) {
         var before = s.had, open = !!cs && cs[0] !== null, deal = cs && !open && !before && !U.first;
-        if (before === 'back' && !cs && r && r.f && live) Fx.muck(s.cards.children, Fx.box($('#pot')));
+        if (before && !cs && r && r.f && live) Fx.muck(s.cards.children, Fx.box($('#pot')));
         s.had = !cs ? '' : open ? 'open' : 'back';
         s.cards.textContent = ''; s.cards.className = 'cards' + (open ? ' show' : '');
         (cs || []).forEach(function (c) { s.cards.appendChild(card(c, c !== null && hot.length ? (hot.indexOf(c) >= 0 ? 'hot' : 'dull') : '')); });
@@ -16949,6 +16981,7 @@ var Friends = (function () {
     if (cs.length && cs[0] !== null) { var hi = cs.slice().sort(function (x, y) { return Engine.rankOf(y) - Engine.rankOf(x); }); txt = b.length ? Engine.describe(Engine.evaluate(b.concat(cs))) : Engine.rankOf(cs[0]) === Engine.rankOf(cs[1]) ? Engine.describe(Engine.evaluate(cs)) : faceText(hi[0]) + ' ' + faceText(hi[1]) + (Engine.suitOf(cs[0]) === Engine.suitOf(cs[1]) ? ' suited' : ''); }
     if (r && r.f) { txt = 'Folded'; sub = ''; }
     var out = t.mine(); if (S.cfg.tour && out && out.place && (U.settled || !r)) txt = 'You finished ' + ui.ordinal(out.place);
+    document.querySelector('.mine').classList.toggle('out', !cs.length && Engine.out(S, t.mid()));
     if (changed('hint', [txt, sub])) { var K = $('#hint'); K.textContent = ''; if (txt) K.appendChild(ui.el('b', '', txt)); if (sub) K.append(sub); }
   }
 
@@ -17243,10 +17276,10 @@ var Friends = (function () {
   var ui = Shell({
     game: 'poker', title: 'Poker', tag: 'Texas Hold’em. Win the last chip.',
     rules: '<p>Make the best five-card hand from your own two cards and the five on the table, or bet so that everyone else folds.</p>' +
-      '<h3>A hand</h3><ul><li>Two players put in the <b>blinds</b>, so there is something to win.</li><li>Everyone gets two cards, then there’s a round of betting. Three more rounds follow, as the <b>flop</b> (three cards), the <b>turn</b> and the <b>river</b> are laid out.</li><li>On your turn: <b>fold</b>, <b>check</b> if there’s nothing to pay, <b>call</b> to match the bet, or <b>raise</b>. Drag the chip up to raise more.</li><li>While you wait you can choose ahead, and it’s done for you when your turn comes. A choice is dropped if someone bets and changes the price, except <b>Check / fold</b> and <b>Call any</b>.</li><li>If two or more are left at the end, they show their cards and the best hand takes the pot.</li></ul>' +
+      '<h3>A hand</h3><ul><li>Two players put in the <b>blinds</b>, so there is something to win.</li><li>Everyone gets two cards, then there’s a round of betting. Three more rounds follow, as the <b>flop</b> (three cards), the <b>turn</b> and the <b>river</b> are laid out.</li><li>On your turn: <b>fold</b>, <b>check</b> if there’s nothing to pay, <b>call</b> to match the bet, or <b>raise</b>. Drag the chip up to raise more.</li><li>While you wait you can choose ahead, and it’s done for you when your turn comes. A choice is dropped if someone bets and changes the price, except <b>Check / fold</b> and <b>Call any</b>.</li><li>Once you’re out of a tournament, you see everyone’s cards while you watch the rest.</li><li>If two or more are left at the end, they show their cards and the best hand takes the pot.</li></ul>' +
       '<h3>Best to worst</h3><ul class="hands"><li><b>Straight flush</b> five in a row, one suit</li><li><b>Four of a kind</b></li><li><b>Full house</b> three and a pair</li><li><b>Flush</b> five of one suit</li><li><b>Straight</b> five in a row</li><li><b>Three of a kind</b></li><li><b>Two pair</b></li><li><b>Pair</b></li><li><b>High card</b></li></ul>' +
       '<h3>Two kinds of game</h3><p>In a <b>tournament</b> everyone starts with the same chips, the blinds go up, and the last one left wins. In a <b>cash game</b> you can come and go, and buy back in.</p>' +
-      '<h3>With friends</h3><p>If you drop out, your seat and chips are kept. You check or fold when your time is up. Nobody can see your cards, not even whoever started the game. With two players, both phones need to stay connected.</p>',
+      '<h3>With friends</h3><p>If you drop out, your seat and chips are kept. You check or fold when your time is up. Nobody still playing can see your cards, not even whoever started the game. Anyone who is out of the game watches the rest face up. With two players, both phones need to stay connected.</p>',
     solo: { fields: fields(true), start: function (v) { solo(config(v)); }, saved: savedSolo, resume: function () { solo(); } },
     friends: {
       max: 8, fields: fields(false), cfg: config, saved: Friends.saved, scanned: paired,

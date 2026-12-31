@@ -1,6 +1,7 @@
 // End-to-end test in real browsers: real WebRTC, real cards, separate profiles.
 // Runs its own tiny Nostr relay so it needs no internet. Needs Playwright + Chromium.
 //   node tools/poker_e2e.mjs [scenario ...] [--shots DIR]     scenarios: play feel tour drop headsup comings blackout reload ahead all pair
+import assert from 'assert';
 import { phones, sleep } from './phones.mjs';
 
 const argv = process.argv.slice(2), si = argv.indexOf('--shots'), shots = si >= 0 ? argv.splice(si, 2)[1] : null;
@@ -80,6 +81,16 @@ const S = {
     await pick(d, 'Check'); await press(sb, /^Bet/); await g.until(() => g.all((s) => s.turn === g.last[d.i].seat), 9000, 'the bet'); await d.pg.waitForSelector('#acts .row .btn'); await sleep(900); await g.all(() => true); if (g.last[d.i].turn !== g.last[d.i].seat || await d.pg.locator('.plan').count()) throw new Error('a check must not outlive a bet');
     await press(d, /^Call/); await g.until(() => g.all((s) => s.phase === 'river' && s.turn >= 0), 9000, 'the river'); await sleep(400); await pick(d, 'Check'); await pick(d, 'Check'); if (await on(d)) throw new Error('could not take it back'); await press(sb, /^Check/); await sleep(900); await g.all(() => true); if (g.last[d.i].turn !== g.last[d.i].seat) throw new Error('played a choice that was taken back');
     log('ahead: a bet drops a planned check, and choices can be taken back'); await g.play(g.hand(2), 20000, 'the next hand'); for (const x of g.p) if (await on(x)) throw new Error('a choice carried into the next hand'); await g.agree(); await g.done();
+  },
+  async peek() { // out of the tournament: the rest is played face up for you, and only you
+    const g = new Game('peek'); await g.start(4, { tour: true }); await g.go(); await g.until(() => g.all((s) => s.phase === 'pre' && s.hole), 20000, 'deal');
+    const act = (x, how) => x.pg.evaluate((how) => { const t = window.PokerDebug.g.table, S = t.S(), h = S.hand, i = t.seat(); if (i < 0 || !Engine.live(S) || h.turn !== i || !t.X || !t.X.hole || t.pendingAct(i)) return; const o = Engine.options(S, i); if (how === 'in') t.act(o.raise ? 'raise' : o.check ? 'check' : 'call', o.max); else t.act(o.check ? 'check' : 'fold'); }, how);
+    const outs = () => Promise.all(g.p.map((x) => x.pg.evaluate(() => { const t = window.PokerDebug.g.table; return Engine.out(t.S(), t.mid()); })));
+    for (const end = Date.now() + 90000; ;) { const o = await outs(), who = g.p.filter((x, i) => !o[i]); if (o.some(Boolean)) break; assert(Date.now() < end, 'nobody went out'); assert(who.length > 1); await Promise.all(g.p.map((x, i) => act(x, i < 2 ? 'in' : 'out'))); await sleep(100); } // two of them go all in until one is out
+    const o = await outs(), k = o.indexOf(true), x = g.p[k], rest = g.p.filter((q, i) => !o[i]); await g.until(async () => (await x.pg.locator('.seat .cards.show').count()) >= 2, 20000, 'the hands to turn over');
+    const seen = await x.pg.evaluate(() => { const t = window.PokerDebug.g.table; return Object.fromEntries(Object.entries(t.peek()).map(([i, c]) => [t.X.ids[i], c])); }); await sleep(700); await g.shot(k, 'watching');
+    for (const q of rest) { const me = await q.pg.evaluate(() => { const t = window.PokerDebug.g.table; return { id: t.me.id, hole: t.X.hole, peek: Object.keys(t.peek()).length, live: Engine.live(t.S()) }; }); assert.deepEqual(seen[me.id], me.hole); assert.equal(me.peek, 0); if (me.live) assert.equal(await q.pg.locator('.seat .cards.show').count(), 0, 'nobody still in sees a thing'); }
+    log('peek: ' + Object.keys(seen).length + ' hands face up for whoever is out, none for the rest'); await g.done();
   },
   async tour() { // play a tournament to the end: places, results, closed entry, then a new one
     const g = new Game('tour'); await g.start(3, { tour: true }); await g.go(); await g.until(() => g.all((s) => s.phase === 'pre' && s.hole), 20000, 'deal');
