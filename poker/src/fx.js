@@ -5,6 +5,7 @@ var Fx = (function () {
   'use strict';
   var calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   var OUT = 'cubic-bezier(.2,.75,.25,1)', DENOMS = [[5000, '#d9772b'], [1000, '#d9b13b'], [500, '#6c4bb0'], [100, '#26282e'], [25, '#1f8a57'], [5, '#c0392f'], [1, '#5b83ad']];
+  var still = false; // the 3D table moves its own chips and cards
   function on() { return !calm.matches && document.visibilityState === 'visible' && !!Element.prototype.animate; }
   function layer() { return document.getElementById('fx'); }
   function box(e) { var r = e && e.getBoundingClientRect(); return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } : null; }
@@ -23,7 +24,7 @@ var Fx = (function () {
 
   /* Toss the chips for an amount from one spot to another, along a slight arc. */
   function toss(n, from, to, o) {
-    if (!on() || !from || !to || !(n > 0)) return;
+    if (still || !on() || !from || !to || !(n > 0)) return;
     o = o || {};
     var L = layer(), cs = colours(n, o.most || 7), dx = to.x - from.x, dy = to.y - from.y, far = Math.hypot(dx, dy), lift = Math.min(46, far * 0.22);
     cs.forEach(function (c, i) {
@@ -43,7 +44,7 @@ var Fx = (function () {
 
   /* Bring a real card in from somewhere else on the table, optionally turning it over on the way. */
   function bring(card, from, o) {
-    if (!on()) return;
+    if (still || !on()) return;
     o = o || {};
     var to = box(card), dx = from && to ? from.x - to.x : 0, dy = from && to ? from.y - to.y : 0, rest = getComputedStyle(card).transform;
     if (rest === 'none') rest = '';
@@ -58,7 +59,7 @@ var Fx = (function () {
   }
   /* Slide copies of some cards away into the muck. */
   function muck(cards, to) {
-    if (!on() || !to) return;
+    if (still || !on() || !to) return;
     Array.from(cards).forEach(function (c, i) {
       var b = box(c); if (!b) return;
       var e = c.cloneNode(true), w = c.offsetWidth; e.classList.add('fly'); e.style.setProperty('--w', w + 'px'); layer().appendChild(e);
@@ -68,7 +69,7 @@ var Fx = (function () {
     });
   }
   function burst(at) { // a little gold when you win
-    if (!on() || !at) return;
+    if (still || !on() || !at) return;
     for (var i = 0; i < 22; i++) {
       var e = document.createElement('i'), a = Math.random() * 6.283, d = 50 + Math.random() * 90, x = at.x + Math.cos(a) * d, y = at.y + Math.sin(a) * d;
       e.className = 'spark'; layer().appendChild(e);
@@ -95,5 +96,5 @@ var Fx = (function () {
     setTimeout(function () { if (e._run === id) { e._run++; e.textContent = text(to); } }, wait + 600); // even if frames stop coming
   }
   function clear() { layer().textContent = ''; }
-  return { on: on, box: box, stack: stack, toss: toss, bring: bring, muck: muck, burst: burst, pop: pop, count: count, clear: clear };
+  return { on: on, still: function (v) { still = v; }, box: box, stack: stack, toss: toss, bring: bring, muck: muck, burst: burst, pop: pop, count: count, clear: clear };
 })();

@@ -102,6 +102,20 @@ shared ones described in `DESIGN.md`. Underneath, poker keeps its own table: no 
 it, so once a game is running any player, including whoever started it, can vanish without
 taking the game with them.
 
+### The table
+
+The game opens above a hall of tables, drops through the lamp and tilts down into your seat. The
+felt, the chips and the cards are drawn in 3D by `table3d.js`, which is told what the table looks
+like now and works out what must have moved. It only ever hears of cards that are already face up
+for you. Names, amounts and buttons are ordinary parts of the page, moved to match. Every texture,
+from the wool to the gold on the court cards, is painted by `paint.js` when a game opens, so
+nothing extra is loaded. Drag the table to look round it.
+
+It draws at full speed only while something moves, and stops once the table has been left alone.
+On a phone that can't keep up it draws more simply, then goes back to the flat table, which is also
+there for browsers without 3D graphics and for anyone who turns **3D table** off in the menu.
+People who have asked for less motion get no camera moves.
+
 ### What makes it hostless
 
 | Problem | How it's solved |
@@ -183,10 +197,13 @@ poker/src/friends.js the table in the shape the shared lobby wants
 poker/src/solo.js    you against the computer: stands in for table.js, no networking
 poker/src/bot.js     how the computer players decide (pure)
 poker/src/app.js     draws the table, starts the shell
-poker/src/fx.js      chip and card animation (decorative only)
+poker/src/table3d.js the table in 3D
+poker/src/paint.js   paints its textures and shapes its parts
+poker/src/fx.js      chip and card animation on the flat table (decorative only)
 shared/mesh.js       gossip and relaying between players
 shared/net.js        WebRTC links, the public relays as a second road, QR pairing
 vendor/noble.min.js  @noble/curves 2.5.2, hashes and ciphers (MIT, Paul Miller), bundled with esbuild
+vendor/three.min.js  the parts of three.js 0.170 the 3D table uses (MIT); made by tools/three.mjs
 ```
 
 ```bash

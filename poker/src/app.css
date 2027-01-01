@@ -113,3 +113,21 @@
   .seat .cards { height: 24px; } .seat .cards.show { margin-top: -30px; } .plate { position: relative; z-index: 1; margin-top: -5px; padding-top: 1px; padding-bottom: 2px; line-height: 1.15; } .seat .tag { font-size: 12px; } .seat.inr .tag, .seat.inl .tag, .seat.me .tag { bottom: 42px; }
 }
 @media (max-height: 640px) and (max-width: 759px) { :root { --hw: 56px; --cw: 38px; --av: 36px; } #board { gap: 4px; } .plate .nm { font-size: 12px; } .plate .st { font-size: 12.5px; } #bet { height: calc(var(--hw) * 1.42 + 34px); } .centre { top: 42%; } }
+
+/* ---------- the 3D table ---------- */
+/* Drawn behind everything. What it draws itself is still in the page, unseen, for anyone who has it read out. */
+#deep { position: absolute; inset: 0; width: 100%; height: 100%; animation: dawn .9s ease-out; } @keyframes dawn { from { opacity: 0; } } #game:not(.deep) #deep { display: none; }
+.deep { background: #020504; } .deep .top, .deep .area, .deep #dock { position: relative; z-index: 1; } .deep .area { max-width: none; touch-action: none; cursor: grab; } .deep .area:active { cursor: grabbing; }
+.deep::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(rgba(2,8,6,.6), transparent 13%), radial-gradient(100% 74% at 50% 50%, transparent 60%, rgba(0,0,0,.55)), linear-gradient(transparent 90%, rgba(2,8,6,.6)); }
+.deep .felt, .deep .riffle { display: none; } .deep #board, .deep #hole, .deep .seat .cards { opacity: 0; pointer-events: none; }
+.deep .centre { inset: 0; transform: none; display: block; } .deep #pot, .deep #say, .deep .seat { position: absolute; left: 0; top: 0; }
+.deep #pot { min-width: 0; min-height: 0; padding: 2px 11px; font-size: 15.5px; background: rgba(3,20,14,.74); } .deep #pot span { display: none; }
+.deep #say { width: min(74%, 380px); height: auto; text-shadow: 0 1px 2px #02100a, 0 0 14px #02100a, 0 0 26px #02100a; } .deep #hint b { text-shadow: 0 1px 2px #02100a, 0 0 12px #02100a; }
+.deep .seat { width: 0; height: 0; margin: 0; display: block; transform: none; transition: opacity .3s; } .deep .seat .cards { position: absolute; }
+.deep .plate { position: absolute; left: 0; top: 0; translate: -50% 0; margin: 0; width: max-content; max-width: 104px; box-shadow: 0 2px 10px rgba(0,0,0,.5); } .deep .seat.won .plate { box-shadow: 0 0 0 2px var(--gold), 0 0 24px rgba(230,189,102,.75); }
+.deep .seat .tag { left: 0; top: 0; right: auto; bottom: auto; margin: 0; box-shadow: 0 2px 8px rgba(0,0,0,.45); } .deep .seat .tag .pchips { display: none; } .deep .seat .tag.bet { padding-left: 9px; }
+.deep .av { position: absolute; width: 0; height: 0; box-shadow: none; animation: none !important; } .deep .av > :not(.net) { display: none; } .deep .av .net { right: auto; bottom: auto; left: 26px; top: -5px; }
+.deep .pop { top: -96px; translate: -50% 0; }
+.deep .tag.fold { opacity: 0; } /* their piece leans back and goes dark instead */
+/* Nothing in the way until the camera has come down. */
+.deep .plate, .deep .tag, .deep #pot, .deep #say, .deep #dock { transition: opacity .5s; } .arriving .plate, .arriving .seat .tag, .arriving #pot, .arriving #say, .arriving #dock, .deep:has(~ .veil .rank) .plate, .deep:has(~ .veil .rank) .tag { opacity: 0; } .arriving #dock { pointer-events: none; }

@@ -60,6 +60,8 @@ A refresh always comes back to the same place.
   controls and 22px on sheets.
 - A board may have its own colours where the real game does (Scrabble's squares, a chip).
 - The player whose turn it is gets gold.
+- Poker's table is in 3D. Everything you press or read is still the same flat page on top of it,
+  in the same places, and hidden only while the camera comes down.
 
 ## Words
 

@@ -30,7 +30,7 @@ GAMES = {
     },
     "poker": {
         "name": "Poker", "about": "Texas Hold’em, tournament or cash. Two to eight players.",
-        "scripts": ["deck.js", "engine.js", "table.js", "bot.js", "solo.js", "fx.js", "friends.js", "app.js"],
+        "scripts": ["deck.js", "engine.js", "table.js", "bot.js", "solo.js", "fx.js", "paint.js", "table3d.js", "friends.js", "app.js"], "texts": ["../vendor/three.min.js"],
     },
     "scrabble": {
         "name": "Scrabble", "about": "The classic word game. Two to four players.",

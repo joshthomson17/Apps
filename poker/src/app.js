@@ -42,7 +42,7 @@
   var G = null; // {table, mesh, room (with friends) or solo (without), timers}
   function begin(g) {
     end();
-    G = g; U = fresh();
+    G = g; U = fresh(); arriving = true;
     g.timers = [setInterval(beat, 200)];
     if (g.solo) g.timers.push(setInterval(function () { if (document.visibilityState !== 'hidden') g.table.tick(); }, 100));
     awake();
@@ -51,13 +51,13 @@
     if (!G) return;
     G.timers.forEach(clearInterval);
     if (G.solo) G.table.save();
-    G = null; U = fresh(); stopClock(); Fx.clear();
+    G = null; U = fresh(); stopClock(); Fx.clear(); lower();
     if (lock) { lock.release().catch(function () {}); lock = null; }
   }
   var lock = null;
   function awake() { if (G && navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (w) { if (G) lock = w; else w.release(); }).catch(function () {}); }
-  document.addEventListener('visibilitychange', awake);
-  window.addEventListener('resize', function () { soon(); });
+  document.addEventListener('visibilitychange', function () { awake(); if (arriving) soon(); else if (up && document.visibilityState === 'visible') deep.play(); });
+  window.addEventListener('resize', function () { soon(); clearTimeout(fitting); fitting = setTimeout(fit, 120); });
 
   /* On your own: the same table with the computer in the other seats and no network. */
   function solo(cfg) { // no cfg: carry on with the saved game
@@ -92,6 +92,55 @@
     if (k === 'chat' && MOODS[d.d]) { var S = G.table.S(), s = S && U.seats[Engine.indexOfId(S, d.id)]; if (s) { var p = ui.el('div', 'pop', MOODS[d.d]); s.root.appendChild(p); setTimeout(function () { p.remove(); }, 2400); } }
   }
 
+  /* ---------- the table in three dimensions ----------
+     table3d.js draws the felt, the chips and the cards behind the page. The names, numbers and
+     buttons are the same ones the flat table has, moved to match. The flat table is for phones
+     that can't manage it, and for anyone who'd rather. */
+  var deep = null, up = false, arriving = false, fitting = 0, lost = 0, lostAt = 0, view = null, LABELS = {};
+  function able() { // drawn by the graphics chip, and not already found to be too slow
+    if (ui.get('slow')) return false;
+    try { var g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), name = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)), x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return !/swiftshader|llvmpipe|software|basic render/i.test(name); } catch (e) { return false; }
+  }
+  function wanted() { var f = ui.get('flat'); return f === null ? able() : !f; }
+  function space() { // what the page leaves for the table
+    var a = $('.area').getBoundingClientRect(), d = $('#acts').getBoundingClientRect(), h = $('#hole').getBoundingClientRect(), g = $('#game'), w = (h.width - 7) / 2; LABELS = { top: a.top, w: g.clientWidth };
+    if (h.width) space.hole = [0, 1].map(function (j) { return { x: h.left + w / 2 + j * (w + 3), y: h.top + h.height / 2, w: w }; });
+    return { w: g.clientWidth, h: g.clientHeight, near: d.top - 6, far: a.top + a.height * 0.27, open: window.innerWidth < 760 ? 40 : 54, hole: space.hole || [{ x: 60, y: d.top - 60, w: 70 }, { x: 133, y: d.top - 60, w: 70 }] };
+  }
+  function raise(secs) { // put it up, flying in from above
+    if (!wanted()) return lower();
+    try {
+      if (!window.THREE) document.head.appendChild(ui.el('script', '', $('#src-three').textContent)); // only now: it's a lot to read for someone on the flat table
+      if (!deep) {
+        var c = ui.el('canvas'); c.id = 'deep'; c.setAttribute('aria-hidden', 'true'); $('#game').insertBefore(c, $('.area'));
+        deep = Table3D(c, { space: space, place: place, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches, landed: function () { $('#game').classList.remove('arriving'); },
+          slow: function () { ui.set('slow', true); if (ui.get('flat') === null) { lower(); soon(); ui.toast('The 3D table was too slow here, so this is the flat one'); } },
+          lost: function () { scrap(); if (Date.now() - lostAt > 60000) lost = 0; lostAt = Date.now(); if (++lost < 4) arriving = true; soon(); } }); // phones take the graphics away from an app in the background
+      } else deep.size();
+      up = true; deep.clear(); $('#game').classList.add('deep', 'arriving'); Fx.still(true); deep.play(); deep.enter(secs);
+    } catch (e) { console.warn('3D table', e); scrap(); }
+  }
+  function lower() { if (deep) { deep.rest(); deep.clear(); } up = false; $('#game').classList.remove('deep', 'arriving'); Fx.still(false); [$('#pot'), $('#say')].forEach(function (e) { e.style.translate = ''; e.at = ''; }); Object.keys(U.seats).forEach(function (k) { var s = U.seats[k]; [s.root, s.tag].forEach(function (e) { e.style.translate = ''; e.at = ''; }); }); }
+  function scrap() { var d = deep, c = $('canvas#deep'); lower(); deep = null; if (d) try { d.stop(); } catch (e) {} if (c) c.remove(); }
+  function fit() { var e = document.activeElement; if (up && !(e && /INPUT/.test(e.tagName))) deep.size(); } // a keyboard coming up is no reason to move the table
+  function lay(e, x, y) { var at = Math.round(x * 2) / 2 + ',' + Math.round(y * 2) / 2; if (e.at === at) return; e.at = at; at = at.split(','); e.style.translate = 'calc(' + at[0] + 'px - 50%) ' + at[1] + 'px'; }
+  function place(p) { // move the labels to where the table now has them, keeping names on the screen
+    Object.keys(p.seats).forEach(function (k) {
+      var s = U.seats[k], q = p.seats[k]; if (!s) return; var w = (s.half || 36) + 4, x = Math.max(w, Math.min(LABELS.w - w, q.x)), b = s.quiet ? q.quiet : q.bet, t = Math.max(s.tagged || 20, Math.min(LABELS.w - (s.tagged || 20), b[0]));
+      lay(s.root, x, q.y - LABELS.top); if (!s.tag.hidden) lay(s.tag, t - x, b[1] - q.y);
+    });
+    lay($('#pot'), p.pot[0], p.pot[1] - LABELS.top); lay($('#say'), p.say[0], p.say[1] - LABELS.top);
+  }
+  function measure() { if (up) Object.keys(U.seats).forEach(function (k) { var s = U.seats[k]; s.half = s.plate.offsetWidth / 2; s.tagged = s.tag.hidden ? 0 : s.tag.offsetWidth / 2 + 4; }); }
+  (function () { // drag the table to look around it
+    var A = $('.area'), at = null, stop = function (e) { if (at && e.pointerId === at.id) { at = null; if (up) deep.drop(); } };
+    A.addEventListener('pointerdown', function (e) { if (!up || at || e.target.closest('button')) return; at = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { A.setPointerCapture(e.pointerId); } catch (x) {} });
+    A.addEventListener('pointermove', function (e) { if (!at || e.pointerId !== at.id || !up) return; deep.drag(e.clientX - at.x, e.clientY - at.y); at.x = e.clientX; at.y = e.clientY; });
+    A.addEventListener('pointerup', stop); A.addEventListener('pointercancel', stop);
+    $('#game').addEventListener('pointerdown', function () { if (up) deep.hurry(); });
+    $('#game').addEventListener('pointermove', function (e) { if (up && !at && e.pointerType === 'mouse') deep.glance(e.clientX / window.innerWidth * 2 - 1, e.clientY / window.innerHeight * 2 - 1); });
+  })();
+
   /* ---------- rendering ---------- */
   var U = fresh(), queued = false;
   function fresh() { $('#seats').textContent = ''; return { seats: {}, sig: {}, bd: { hid: null, n: 0, at: 0 }, last: '', turn: '', log: [], raise: null, first: true, bets: {}, placed: {}, crown: '', bb: 0, settled: false, dealt: null, dealUntil: 0, paid: null, street: '', slow: 0, cued: null, acted: Date.now(), over: 0, told: false, plan: null, auto: 0, tap: 0 }; }
@@ -105,6 +154,7 @@
     if (!G) return;
     var t = G.table, S = t.S(), me = t.mine();
     if (!S || !me) return;
+    if (arriving && document.visibilityState === 'visible' && $('#game').offsetWidth) { arriving = false; raise(S.hn > 1 ? 2.6 : 3.4); }
     var h = S.hand, live = Engine.live(S), mine = t.mid();
 
     /* The board turns over street by street, even when an all-in opens it at once. */
@@ -131,6 +181,8 @@
 
     var potNow = h && !settled ? Engine.pot(S) : 0;
     if (h && h.phase === 'deal') potNow = 0;
+    view = { hand: h ? h.id : '', start: S.cfg.stack, small: bl[0], btn: null, turn: live && h.turn >= 0 ? h.r[h.turn].m : null, pot: potNow, board: board.slice(0, bd.n), hot: hot, win: win.map(function (w) { return [h.r[w[0]].m, w[1]]; }), mine: null, folded: false,
+      drama: !!h && !settled && (h.phase === 'show' || (h.phase === 'done' && h.res.t === 'show')), dealt: h ? h.r.length : 2, order: 0, seats: [] };
     chipsMove(S, h, settled, win);
     $('#pot').style.visibility = potNow ? '' : 'hidden'; $('#pot').setAttribute('aria-label', 'Pot ' + money(potNow));
     if (potNow) { Fx.count($('#pot b'), potNow, money); if (changed('pile', potNow)) $('#pot').firstChild.replaceWith(Fx.stack(potNow, 6)); }
@@ -149,6 +201,7 @@
     renderSeats(S, h, settled, win, shown, hot);
     renderMine(S, h, settled, hot);
     renderActs(S, h, live, me, mine);
+    measure(); if (up) { deep.show(view); deep.lap(ui.showing === 'results'); }
     U.first = false;
   }
   function faceText(c) { var r = Engine.rankOf(c); return (r === 8 ? '10' : Engine.RANKS[r]) + SUIT[Engine.suitOf(c)]; }
@@ -273,7 +326,7 @@
         $('#seats').appendChild(s.root);
       }
       var xy = spot(pos, here.length);
-      s.root.style.left = xy[0] + '%'; s.root.style.top = xy[1] + '%';
+      s.root.style.left = up ? '' : xy[0] + '%'; s.root.style.top = up ? '' : xy[1] + '%';
       var stack = m.stack, w = win.filter(function (x) { return x[0] === ri; })[0];
       if (revealing && r) (h.res.win.concat(h.res.back || [])).forEach(function (x) { if (x[0] === ri) stack -= x[1]; }); // no spoilers
       if (s.name !== m.name) { s.name = m.name; if (s.face) s.face.remove(); s.av.appendChild(s.face = ui.avatar(m.name, k)); }
@@ -287,16 +340,18 @@
       s.root.className = 'seat' + (k === mine ? ' me' : '') + (k === mine || xy[1] < 40 && Math.abs(xy[0] - 50) > 1 ? '' : xy[0] < 51 ? ' inr' : ' inl') + (live && h.turn === ri && ri >= 0 ? ' turn' : '') + (w ? ' won' : '') + ((r && r.f) || !r && h || !m.on ? ' out' : '');
       var tag = '', tc = 'tag';
       if (!m.on) { tag = 'Away'; tc += ' quiet'; }
-      else if (r && live && r.f) { tag = 'Folded'; tc += ' quiet'; }
+      else if (r && live && r.f) { tag = 'Folded'; tc += ' quiet fold'; }
       else if (r && live && r.bet > 0) { tag = (r.ai ? 'All in ' : '') + money(r.bet); tc += ' bet'; }
       else if (r && live && r.ai) tag = 'All in';
       else if (r && live && r.ac && h.turn >= 0) { tag = 'Check'; tc += ' quiet'; }
       else if (m.place && !revealing) { tag = ui.ordinal(m.place); tc += m.place === 1 ? ' bet' : ' quiet'; }
       else if (m.sit) { tag = S.cfg.tour ? 'Idle' : 'Sitting out'; tc += ' quiet'; }
       else if (m.stack === 0 && !live && !revealing) { tag = 'Out of chips'; tc += ' quiet'; }
-      s.tag.className = tc; s.tag.hidden = !tag;
+      s.tag.className = tc; s.tag.hidden = !tag; s.quiet = /quiet/.test(tc) && k !== mine; if (s.btn.hidden === false) view.btn = k;
       if (s.said !== tag) { s.said = tag; s.tag.textContent = ''; if (/bet/.test(tc) && r && r.bet) s.tag.appendChild(Fx.stack(r.bet, 4)); s.tag.append(tag); if (tag && !U.first) Fx.pop(s.tag); }
       var cs = r && !r.f && h.phase !== 'deal' && k !== mine ? (shown[ri] || (h.phase === 'done' && h.res.t !== 'show' ? null : [null, null])) : null;
+      view.pot -= live && r ? r.bet : 0;
+      view.seats.push({ k: k, tint: s.face.style.backgroundColor, stack: stack, bet: live && r ? r.bet : 0, cards: cs, order: Math.max(0, ri), turn: live && ri >= 0 && h.turn === ri, won: !!w, folded: !!(r && r.f), out: !r && !!h || !m.on, gone: m.place > 1 && !revealing && !(live && r) });
       if (changed('c' + k, [cs, hot])) {
         var before = s.had, open = !!cs && cs[0] !== null, deal = cs && !open && !before && !U.first;
         if (before && !cs && r && r.f && live) Fx.muck(s.cards.children, Fx.box($('#pot')));
@@ -318,6 +373,7 @@
     var arriving = cs.length && U.dealt !== h.id && !U.first && Fx.on(), H = $('#hole');
     if (cs.length && U.dealt !== h.id) { U.dealt = h.id; if (arriving) { ui.buzz([10, 90, 10]); U.dealUntil = Date.now() + dealDelay(h, i, 1) + 400; setTimeout(soon, U.dealUntil - Date.now() + 10); for (var q = 0; q < Math.min(8, h.r.length * 2); q++) setTimeout(snd.card, q * 80); } }
     if (cs.length && Date.now() < U.dealUntil) cs = [null, null]; // they land face down, then turn over
+    view.mine = cs.length ? cs : null; view.folded = !!(r && r.f); view.order = Math.max(0, i);
     if (changed('hole', [cs, h && h.id, hot])) {
       var was = H.dataset.up === (h && h.id);
       H.textContent = '';
@@ -457,7 +513,8 @@
     rows.sort(function (a, b) { return a.place - b.place; });
     ui.results({ title: w === me ? 'You win!' : nameOf(w) + ' wins', note: ui.count(S.hn, 'hand') + ' played', see: { label: 'See the table' },
       rows: rows.map(function (x) { return { name: nameOf(x.k), place: x.place, win: x.place === 1, me: x.k === me }; }) });
-    if (w === me) Fx.burst({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 }); else ui.sound('lose');
+    if (w !== me) ui.sound('lose'); else if (!up) Fx.burst({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 });
+    soon();
   }
 
   function label(o, v) { return v >= o.max ? 'All in ' + money(v) : (o.cur ? 'Raise to ' : 'Bet ') + money(v); }
@@ -523,6 +580,7 @@
       var lim = t.turnLimit(), left = Math.max(0, t.turnLeft()), f = lim === Infinity ? 1 : left / lim, k = h.r[h.turn].m, s = U.seats[k];
       if (s) runClock('ring', s.ring.lastChild, left, lim, [{ strokeDashoffset: 0 }, { strokeDashoffset: 100 }]);
       if (s) s.av.classList.toggle('low', f < 0.3);
+      if (up) deep.timer(f);
       var c = $('#clock');
       if (c) { runClock('bar', c.firstChild, left, lim, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }]); c.classList.toggle('low', f < 0.3); c.hidden = lim === Infinity; var sec = Math.ceil(left / 1000); if (sec !== lastSec && sec <= 5 && sec > 0 && lim !== Infinity) snd.tick(); lastSec = sec; }
     }
@@ -531,7 +589,7 @@
 
   /* ---------- the menu's extra sheets ---------- */
   function menu() {
-    var t = G.table, S = t.S(), me = t.mine(), ask = function (k, d) { return function () { ui.close(); t.request(k, d); }; }, items = [{ label: 'Hand history', go: history }];
+    var t = G.table, S = t.S(), me = t.mine(), ask = function (k, d) { return function () { ui.close(); t.request(k, d); }; }, items = [{ label: 'Hand history', go: history }, { label: '3D table', note: up ? 'On' : 'Off', go: function () { ui.close(); ui.set('flat', up); if (!up) ui.set('slow', null); lost = 0; raise(3); U.sig = {}; U.first = true; render(); } }];
     if (G.solo || !me || me.left) return items;
     if (!S.cfg.tour) items.push(me.sit ? { label: 'Deal me back in', go: ask('sit', { sit: false }) } : { label: 'Sit out', note: 'From the next hand', go: ask('sit', { sit: true }) });
     if (S.hn && !over(S)) items.push(S.run ? { label: 'Pause dealing', note: 'For everyone', go: ask('run', { run: false }) } : { label: 'Resume dealing', go: ask('run', { run: true }) });
@@ -629,6 +687,7 @@
     game: 'poker', title: 'Poker', tag: 'Texas Hold’em. Win the last chip.',
     rules: '<p>Make the best five-card hand from your own two cards and the five on the table, or bet so that everyone else folds.</p>' +
       '<h3>A hand</h3><ul><li>Two players put in the <b>blinds</b>, so there is something to win.</li><li>Everyone gets two cards, then there’s a round of betting. Three more rounds follow, as the <b>flop</b> (three cards), the <b>turn</b> and the <b>river</b> are laid out.</li><li>On your turn: <b>fold</b>, <b>check</b> if there’s nothing to pay, <b>call</b> to match the bet, or <b>raise</b>. Drag the chip up to raise more.</li><li>While you wait you can choose ahead, and it’s done for you when your turn comes. A choice is dropped if someone bets and changes the price, except <b>Check / fold</b> and <b>Call any</b>.</li><li>Once you’re out of a tournament, you see everyone’s cards while you watch the rest.</li><li>If two or more are left at the end, they show their cards and the best hand takes the pot.</li></ul>' +
+      '<h3>The table</h3><p>Drag it to look around. For the plain flat one, turn <b>3D table</b> off in the menu.</p>' +
       '<h3>Best to worst</h3><ul class="hands"><li><b>Straight flush</b> five in a row, one suit</li><li><b>Four of a kind</b></li><li><b>Full house</b> three and a pair</li><li><b>Flush</b> five of one suit</li><li><b>Straight</b> five in a row</li><li><b>Three of a kind</b></li><li><b>Two pair</b></li><li><b>Pair</b></li><li><b>High card</b></li></ul>' +
       '<h3>Two kinds of game</h3><p>In a <b>tournament</b> everyone starts with the same chips, the blinds go up, and the last one left wins. In a <b>cash game</b> you can come and go, and buy back in.</p>' +
       '<h3>With friends</h3><p>If you drop out, your seat and chips are kept. You check or fold when your time is up. Nobody still playing can see your cards, not even whoever started the game. Anyone who is out of the game watches the rest face up. With two players, both phones need to stay connected.</p>',
@@ -656,7 +715,7 @@
     },
     menu: menu, leave: end
   });
-  window.PokerDebug = { ui: ui, get g() { return ui.lobby.room || G; } };
+  window.PokerDebug = { ui: ui, get g() { return ui.lobby.room || G; }, get deep() { return up && deep; } };
   moveIn();
   ui.boot();
 })();
