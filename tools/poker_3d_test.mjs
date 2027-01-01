@@ -53,8 +53,8 @@ const up = (p) => p.waitForFunction(() => PokerDebug.deep && PokerDebug.deep.lan
 const shot = async (p, n) => { if (shots) await p.screenshot({ path: join(shots, n + '.png') }); };
 
 const tests = {
-  async play() { // every shape of screen, with a full table, everyone staying in
-    for (const group of [[[390, 844, 5], [320, 568, 7], [1280, 800, 7]], [[390, 664, 7], [844, 390, 5], [768, 1024, 3]], [[360, 640, 6], [932, 430, 7], [430, 932, 1]]]) await Promise.all(group.map(async ([w, h, n]) => {
+  async play() { // every shape of screen, with a full table, everyone staying in. SIZE=932x430 for just one
+    for (const group of [[[390, 844, 5], [320, 568, 7], [1280, 800, 7]], [[390, 664, 7], [844, 390, 5], [768, 1024, 3]], [[360, 640, 6], [932, 430, 7], [430, 932, 1]]].map((g) => g.filter((x) => !process.env.SIZE || x[0] + 'x' + x[1] === process.env.SIZE))) await Promise.all(group.map(async ([w, h, n]) => {
       const p = await open(w, h, { call: true }); await start(p, n); await up(p); const hands = await watch(p, 9000, `${w}x${h} with ${n}`); await shot(p, `${w}x${h}-${n}`); log(`${w}x${h}, ${n + 1} players: ${hands} hands, nothing out of place`); await p.context().close();
     }));
   },

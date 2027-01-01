@@ -6,12 +6,13 @@
    the top, and place() says where they belong.
 
    var t = Table3D(canvas, {
-     space: function () {},   // {w, h, near, far, open, hole: [{x, y, w}, {x, y, w}]} in pixels: the screen, where
-                              // the near and far edges of the felt should be, how wide shown cards are, and your two
+     space: function () {},   // {w, h, near, top, open, bet: {x, y, r}, hole: [{x, y, w}, {x, y, w}]} in pixels: the screen,
+                              // where the near edge of the felt goes, where the page's top bar ends, how wide shown
+                              // cards are, the left, top and right of the bet slider, and your two cards
      place: function (p) {},  // {seats: {key: {x, y, bet, quiet}}, pot, say}: where to put the labels
      landed, slow, lost       // the camera is arriving; it's too much for this phone; the graphics were taken away
    });
-   t.show(model)  t.timer(left)  t.enter(secs)  t.hurry()  t.drag(dx, dy)  t.drop()  t.glance(x, y)  t.lap(on)  t.size()  t.play()  t.rest()  t.clear()  t.stop() */
+   t.show(model)  t.timer(left)  t.enter(secs)  t.hurry()  t.drag(dx, dy)  t.drop()  t.glance(x, y)  t.size()  t.play()  t.rest()  t.clear()  t.stop() */
 function Table3D(canvas, o) {
   'use strict';
   var T = window.THREE, P = Paint3D(T), TAU = P.TAU, PI = Math.PI, CW = 0.34, CH = CW * 1.42, CR = 0.078, CT = 0.0215; // sizes of a card and a chip; the felt is 2 wide on a phone
@@ -26,7 +27,7 @@ function Table3D(canvas, o) {
   function both(f) { return f < 0.5 ? 4 * f * f * f : 1 - Math.pow(2 - 2 * f, 3) / 2; } // gently away and to a stop
   function soft(f) { return f * f * (3 - 2 * f); }
   var clock = o.clock || function () { return performance.now() / 1000; }, calm = !!o.calm, rnd = P.dice(99), now = clock(), pace60 = 1, busy = 0, woken = now, jobs = [], level = 0;
-  var W = 0, H = 0, L = null, O = null, M = null; // the screen, where things go, the outline, and what was last shown
+  var W = 0, H = 0, seated = 0, L = null, O = null, M = null; // the screen, where things go, the outline, and what was last shown
 
   var gl = new T.WebGLRenderer({ canvas: canvas, antialias: true, stencil: false, powerPreference: 'high-performance' });
   gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.05; gl.shadowMap.enabled = true; gl.shadowMap.type = 2; gl.shadowMap.autoUpdate = false;
@@ -46,18 +47,18 @@ function Table3D(canvas, o) {
   var wool = P.picture(P.wool(), { data: 1, tile: [5, 5], sharp: 8 }), brass = new T.MeshStandardMaterial({ color: '#e3b866', metalness: 1, roughness: 0.27 }),
     wood = shiny(new T.MeshPhysicalMaterial({ map: P.picture(P.timber(), { tile: [0.55, 2.2], sharp: 8 }), roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06 }), 0.5),
     leather = new T.MeshStandardMaterial({ color: '#21140c', roughness: 0.44, bumpMap: P.picture(P.hide(), { data: 1, tile: [2.4, 2.4], sharp: 8 }), bumpScale: 1.5 });
-  var halo = P.glow([[0, '#fff'], [0.25, 'rgba(255,255,255,.42)'], [0.6, 'rgba(255,255,255,.09)'], [1, 'rgba(255,255,255,0)']]), aura = P.aura();
+  var halo = P.glow([[0, '#fff'], [0.25, 'rgba(255,255,255,.42)'], [0.6, 'rgba(255,255,255,.09)'], [1, 'rgba(255,255,255,0)']]);
   function light(map, tint) { return new T.MeshBasicMaterial({ map: map, color: tint, transparent: true, blending: 2, depthWrite: false, opacity: 0, fog: false }); }
   function shader(uniforms, vertex, fragment) { return new T.ShaderMaterial({ uniforms: uniforms, vertexShader: vertex, fragmentShader: fragment, transparent: true, depthWrite: false, blending: 2, side: 2 }); }
 
   /* ---------- the table, its lamp and the hall around it ---------- */
   /* A line of light runs round the rail. In front of whoever is to act it is bright, and it shortens as their time runs out. */
-  var LED = { at: { value: 0 }, span: { value: 0.52 }, left: { value: 1 }, on: { value: 0 }, all: { value: 0 }, len: { value: 1 }, t: { value: 0 }, tint: { value: V(1, 0.72, 0.3) } };
+  var LED = { at: { value: 0 }, span: { value: 0.52 }, left: { value: 1 }, on: { value: 0 }, len: { value: 1 }, tint: { value: V(1, 0.72, 0.3) } };
   function led(k, blur, reach) {
     return shader(LED, 'varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      'varying vec2 v; uniform float at, span, left, on, all, len, t; uniform vec3 tint; void main() { float d = abs(mod(v.x - at + len * .5, len) - len * .5), e = span * left;' +
-      'float lit = smoothstep(e + ' + blur + ', e - ' + blur + ', d) * on, run = all * (.5 + .5 * sin(v.x * 5. - t * 7.)), f = ' + (reach ? 'pow(1. - clamp(v.y / ' + reach + ', 0., 1.), 2.6)' : '1.') + ';' +
-      'gl_FragColor = vec4((tint * (lit * 1.3 + .07) + vec3(1., .78, .36) * run) * f * ' + k + ', 1.); }');
+      'varying vec2 v; uniform float at, span, left, on, len; uniform vec3 tint; void main() { float d = abs(mod(v.x - at + len * .5, len) - len * .5), e = span * left;' +
+      'float lit = smoothstep(e + ' + blur + ', e - ' + blur + ', d) * on, f = ' + (reach ? 'pow(1. - clamp(v.y / ' + reach + ', 0., 1.), 2.6)' : '1.') + ';' +
+      'gl_FragColor = vec4(tint * (lit * 1.3 + .07) * f * ' + k + ', 1.); }');
   }
   var table = null, lamp = null, felt = null, strip = led('1.5', '.03'), spill = led('.5', '.22', '.42'), tube = new T.MeshBasicMaterial({ color: new T.Color('#ffbe6a').multiplyScalar(1.7) }),
     bloom = shader({}, 'varying float y; void main() { y = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', 'varying float y; void main() { gl_FragColor = vec4(vec3(1., .74, .36) * pow(1. - min(1., abs(y - .5) * 2.), 3.) * .5, 1.); }');
@@ -100,13 +101,6 @@ function Table3D(canvas, o) {
   motes(90, 3, DUST, 'uniform float t, px; uniform vec3 box; varying float a; void main() { float s = position.x * 7.3 + position.y * 3.1; vec3 w = fract(vec3(position.x + t * .006 * (s - 5.), position.y + t * .008, position.z + sin(t * .05 + s) * .06)), c = (w - vec3(.5, 0., .5)) * box;' +
     'a = (.35 + .65 * sin(t * .8 + s * 9.)) * smoothstep(0., .15, w.y) * smoothstep(1., .6, w.y) * (1. - smoothstep(.6, 1., length(c.xz / box.xz) * 2.)); vec4 p = modelViewMatrix * vec4(c, 1.); gl_PointSize = px * .028 * (.6 + fract(s * 13.)) / -p.z; gl_Position = projectionMatrix * p; }',
     'varying float a; void main() { gl_FragColor = vec4(vec3(1., .86, .6) * max(0., a) * pow(max(0., 1. - length(gl_PointCoord - .5) * 2.), 1.6) * .8, 1.); }');
-  /* A puff of gold for whoever wins, and a slow fall of it for the winner of the whole game. */
-  var PUFF = { t: { value: 99 }, px: DUST.px, from: { value: V() }, rain: { value: 0 } }, puff = motes(260, 11, PUFF,
-    'uniform float t, px, rain; uniform vec3 from; varying float a; varying vec3 c; varying vec2 r; void main() { float s = fract(position.x * 91.7 + position.y * 37.3), h = position.x * 6.283, u = t - s * (rain > .5 ? 3.5 : .12), life = rain > .5 ? 5. : .9 + s * .9; vec3 p;' +
-    'if (rain > .5) p = vec3((position.x - .5) * 3. + sin(u * 2. + s * 20.) * .1, 2.6 - u * (.5 + s * .25), (position.z - .5) * 4.); else { float k = (.35 + position.z * .9); p = from + vec3(cos(h) * k, 1.1 + position.y * 1.3, sin(h) * k) * (u - u * u * .22) - vec3(0., 1.15 * u * u, 0.); }' +
-    'a = step(0., u) * smoothstep(life, life * .55, u) * step(0., p.y); c = mix(vec3(1., .74, .28), vec3(1., .95, .78), fract(s * 7.)); r = vec2(u * (3. + s * 5.) + s * 9., s); vec4 q = modelViewMatrix * vec4(p, 1.); gl_PointSize = px * .05 * (.5 + fract(s * 13.)) / -q.z; gl_Position = projectionMatrix * q; }',
-    'varying float a; varying vec3 c; varying vec2 r; void main() { vec2 p = gl_PointCoord - .5; p = mat2(cos(r.x), -sin(r.x), sin(r.x), cos(r.x)) * p; float w = abs(cos(r.x * 1.7)); if (abs(p.x) > .36 * w + .03 || abs(p.y) > .2 || a < .02) discard; gl_FragColor = vec4(c * a * (.45 + .9 * w), 1.); }'); puff.visible = false;
-  function gold(at, rain) { if (calm) return; PUFF.from.value.copy(at); PUFF.rain.value = rain ? 1 : 0; puff.t0 = now; puff.visible = true; stir(rain ? 9 : 2); }
 
   /* ---------- players: lacquered pieces with a gold collar ---------- */
   var figs = {}, body = new T.LatheGeometry([0, 0, 168, 0, 178, 12, 178, 35, 166, 55, 150, 70, 128, 115, 103, 175, 83, 235, 72, 285, 70, 300, 62, 330, 62, 335, 85, 350, 108, 375, 121, 408, 126, 445, 121, 482, 107, 517, 83, 547, 50, 567, 20, 575, 0, 576].reduce(function (a, v, i, all) { if (i % 2) a.push(new T.Vector2(all[i - 1] / 1000, v / 1000)); return a; }, []), 48),
@@ -114,12 +108,12 @@ function Table3D(canvas, o) {
   function figure(tint) {
     var g = new T.Group(), m = shiny(new T.MeshPhysicalMaterial({ color: tint, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.05 }), 1), c = new T.Mesh(collar, brass), f = new T.Mesh(foot, brass), s = new T.Mesh(disc, light(halo, '#ffc45e'));
     c.rotation.x = f.rotation.x = PI / 2; c.position.y = 0.302; f.position.y = 0.02; [new T.Mesh(body, m), c, f].forEach(function (x) { x.castShadow = x.receiveShadow = true; g.add(x); }); s.rotation.x = -PI / 2; s.position.y = 0.012; s.scale.setScalar(0.95); g.add(s);
-    scene.add(g); return { g: g, m: m, tint: new T.Color(tint), halo: s, dim: 0, lean: 0, fall: 0, glow: 0, hop: -9, to: { dim: 0, lean: 0, fall: 0, glow: 0 } };
+    scene.add(g); return { g: g, m: m, tint: new T.Color(tint), halo: s, dim: 0, lean: 0, fall: 0, glow: 0, to: { dim: 0, lean: 0, fall: 0, glow: 0 } };
   }
   function moveFigure(f) {
-    var h = clamp((now - f.hop) / 0.9, 0, 1), up = h > 0 && h < 1 ? Math.abs(Math.sin(h * TAU)) * 0.16 * (1 - h * 0.5) : 0, t = f.to, was = f.lean + f.fall + f.g.position.x + f.g.position.z, r = calm ? 1 : 0.09;
+    var t = f.to, was = f.lean + f.fall + f.g.position.x + f.g.position.z, r = calm ? 1 : 0.09;
     f.dim = near(f.dim, t.dim, r); f.lean = near(f.lean, t.lean, r); f.fall = near(f.fall, t.fall, r); f.glow = near(f.glow, t.glow, r); f.m.color.copy(f.tint).multiplyScalar(1 - f.dim * 0.8); shiny(f.m, 1 - f.dim * 0.7); f.halo.material.opacity = f.glow * 0.55;
-    f.g.scale.setScalar(L.tall ? 1 : 0.78); f.g.position.set(near(f.g.position.x, f.x, r), f.y + up + f.fall * 0.1, near(f.g.position.z, f.z, r)); f.g.rotation.set(f.lean + f.fall * 1.5, f.yaw, 0, 'YXZ'); return up > 0 || was !== f.lean + f.fall + f.g.position.x + f.g.position.z;
+    f.g.scale.setScalar(L.tall ? 1 : 0.78); f.g.position.set(near(f.g.position.x, f.x, r), f.y + f.fall * 0.1, near(f.g.position.z, f.z, r)); f.g.rotation.set(f.lean + f.fall * 1.5, f.yaw, 0, 'YXZ'); return was !== f.lean + f.fall + f.g.position.x + f.g.position.z;
   }
 
   /* ---------- chips ---------- */
@@ -171,13 +165,13 @@ function Table3D(canvas, o) {
 
   /* ---------- cards ---------- */
   /* Kept by where they belong: b0 to b4 on the board, m0 and m1 yours, c, a seat's key and 0 or 1 everyone else's. */
-  var cards = {}, leaving = [], faces = {}, cardShape = P.card(CW, CH), FLAT = spin(X, -PI / 2), OVER = spin(Y, PI), back = P.back(), rear = new T.MeshStandardMaterial({ map: back.map, metalnessMap: back.foil, roughnessMap: back.foil, metalness: 1, roughness: 1 }); cardShape.shared = true;
+  var cards = {}, leaving = [], faces = {}, cardShape = P.card(CW, CH), FLAT = spin(X, -PI / 2), OVER = spin(Y, PI), rear = new T.MeshStandardMaterial({ map: P.back(), roughness: 0.5 }); cardShape.shared = true;
   function front(c) {
     if (c === null) return rear; var f = faces[c] || (faces[c] = P.face(Engine.rankOf(c), Engine.suitOf(c)));
-    return new T.MeshStandardMaterial({ map: f.map, metalnessMap: f.foil, roughnessMap: f.foil, metalness: 1, roughness: 1, emissiveMap: f.map, emissive: '#ffffff', emissiveIntensity: 0 });
+    return new T.MeshStandardMaterial({ map: f, roughness: 0.5, emissiveMap: f, emissive: '#ffffff', emissiveIntensity: 0 });
   }
   function lying(x, z, yaw, up, y, s) { var q = spin(Y, yaw).multiply(FLAT); return { p: V(x, (y || 0) + 0.003, z), q: up ? q : q.multiply(OVER), s: s || 1 }; }
-  function newCard(c, own) { var m = add(new T.Mesh(own ? P.card(CW, CH) : cardShape, [front(c), rear]), 1); return { m: m, face: c, own: own, pose: null, light: 0, lit: 0, shade: 1, dim: 1, hot: false, glow: 0 }; }
+  function newCard(c, own) { var m = add(new T.Mesh(own ? P.card(CW, CH) : cardShape, [front(c), rear]), 1); return { m: m, face: c, own: own, pose: null, light: 0, lit: 0, shade: 1, dim: 1, hot: false }; }
   function turnUp(k, c) { if (k.face === c) return; if (k.face !== null) k.m.material[0].dispose(); k.face = c; k.m.material = [front(c), rear]; }
   /* Start a card on its way to a pose, or to a function giving one that may itself keep moving. */
   function put(k, to, x) {
@@ -190,8 +184,7 @@ function Table3D(canvas, o) {
       var e = k.ease(f), q = Q().slerpQuaternions(k.from.q, to.q, e), p = V().lerpVectors(k.from.p, to.p, e); p.y += k.lift * 4 * e * (1 - e); if (k.whirl) q.multiply(spin(Z, k.whirl * (1 - e))); k.pose = { p: p, q: q, s: mix(k.from.s, to.s, e) };
     }
     m.visible = !(k.hidden && now < k.t0); m.position.copy(k.pose.p); m.quaternion.copy(k.pose.q); m.scale.setScalar(k.pose.s); if (k.own) P.curl(m.geometry, f < 1 ? k.bend * Math.sin(PI * f) : 0);
-    k.lit = near(k.lit, k.light, r); k.dim = near(k.dim, k.shade, r); k.glow = near(k.glow, k.hot ? 1 : 0, r * 0.6); if (a !== rear) { a.emissiveIntensity = k.lit * k.dim; a.color.setScalar(k.dim); }
-    if (k.glow && !k.aura) { k.aura = new T.Mesh(disc, light(aura, '#ffb93e')); k.aura.scale.set(CW * 1.34, CH * 1.24, 1); k.aura.position.z = -0.004; m.add(k.aura); } if (k.aura) k.aura.material.opacity = k.glow * (0.85 + 0.15 * Math.sin(now * 3.4));
+    k.lit = near(k.lit, k.light, r); k.dim = near(k.dim, k.shade, r); if (a !== rear) { a.emissiveIntensity = k.lit * k.dim; a.color.setScalar(k.dim); }
     k.going = f < 1; return f < 1 || k.lit !== k.light || k.dim !== k.shade;
   }
   function drop(k) { scene.remove(k.m); if (k.own) k.m.geometry.dispose(); if (k.face !== null) k.m.material[0].dispose(); }
@@ -212,15 +205,17 @@ function Table3D(canvas, o) {
   }
   /* For each seat: f the player, c their cards, s their chips, b their bet, d the pack and q the button. */
   function seats(list) {
-    L.at = {}; L.order = list; L.crowd = list.length > 6; L.chip = L.crowd ? 0.76 : 0.86; if (L.b < 2.1 && L.tall) L.chip -= 0.08; var n = list.length, b = L.b, one = Math.max(b * (L.crowd ? 0.06 : 0.16), L.board + 0.53 + L.chip * 0.4);
+    L.at = {}; L.order = list; L.crowd = list.length > 6; L.chip = L.crowd ? 0.76 : 0.86; if (L.b < 2.1 && L.tall) L.chip -= 0.08; var n = list.length, b = L.b, room = ground(W / 2, Math.min(L.bet.y, L.hole[0].y - L.hole[0].w * 0.71) - 45)[1] - 0.1,
+      one = Math.max(b * (L.crowd ? 0.12 : 0.27), L.board + 0.53 + L.chip * 0.4), two = Math.min(room, Math.max(b * 0.45, one + 0.62)); one = Math.min(one, L.crowd ? two - 0.52 : room); // side seats: below the board, and clear of your own cards and the bet slider
     list.forEach(function (k, i) {
-      var w = (L.tall && TALL[n][i - 1]) || [0, 0], e = edge(w[0], w[1] < -0.5 ? w[1] * b : w[1] < 0.3 ? one : Math.max(b * 0.42, one + 0.62), n, i), d = e.x < -0.15 ? -1 : e.x > 0.15 ? 1 : 0, s = L.at[k] = { me: !i, nx: e.nx, nz: e.nz, tx: -e.nz, tz: e.nx, u: e.u, y: 0.118, yaw: Math.atan2(-e.nx, -e.nz) };
+      var w = (L.tall && TALL[n][i - 1]) || [0, 0], e = edge(w[0], w[1] < -0.5 ? w[1] * b : w[1] < 0.3 ? one : two, n, i), d = e.x < -0.15 ? -1 : e.x > 0.15 ? 1 : 0, s = L.at[k] = { me: !i, nx: e.nx, nz: e.nz, tx: -e.nz, tz: e.nx, u: e.u, y: 0.118, yaw: Math.atan2(-e.nx, -e.nz) };
       var set = function (q, x, z) { s[q + 'x'] = x; s[q + 'z'] = z; }, inn = function (q, far, by) { set(q, e.x - e.nx * far + s.tx * by, e.z - e.nz * far + s.tz * by); }, px = function (q, x, y) { var g = ground(x, y); set(q, g[0], g[1]); };
-      if (!i && L.tall) { set('c', -0.5, b - 0.42); set('s', 0.17, b - 0.56); set('b', L.crowd ? 0.06 : -0.02, b - 1.12); set('d', 0.42, b - 0.86); set('q', 0.66, b - 0.86); set('f', L.crowd ? Math.max(-0.52, (115 - W / 2) * (L.dist - (b - 0.86 - L.tz) * Math.cos(L.pitch)) / L.px) : -0.52, b - 0.86); s.y = 0; }
+      if (!i && L.tall) { set('c', -0.5, b - 0.42); set('s', 0.13, b - 0.56); set('b', L.crowd ? 0.06 : b < 1.7 ? -0.2 : -0.02, Math.max(b - 1.12, L.pot + 0.32)); set('d', 0.42, b - 0.86); set('q', 0.66, b - 0.86); set('f', L.crowd ? Math.max(-0.52, (115 - W / 2) * (L.dist - (b - 0.86 - L.tz) * Math.cos(L.pitch)) / L.px) : -0.52, b - 0.86); s.y = 0; }
       else if (!i) { var r = L.hole[0], h = r.w * 0.71, x = r.x - r.w / 2; s.y = 0; px('c', x + r.w, r.y); px('s', x - r.w * 0.72, r.y + h * 0.2); px('f', x - r.w * 1.75 - 36, r.y - 12); px('b', L.low ? x - 14 : x + r.w, r.y - h - (L.low ? 16 : 52)); px('d', x - r.w * 2.4, r.y - h * 1.1); px('q', x - r.w * 1.5, r.y - h * 1.15); }
       else if (L.tall && Math.abs(e.nx) > 0.8) { s.y = 0.031; set('f', d * (e.z > 0.8 ? 1.04 : 1.1), e.z); set('c', d * 0.62, e.z + 0.03); set('s', d * 0.72, e.z - 0.33); set('b', d * 0.3, Math.min(e.z + 0.02, b - 1.14)); set('d', d * 0.74, e.z + 0.46); set('q', d * 0.51, e.z + (L.crowd ? 0.34 : 0.5)); }
-      else if (L.tall) { inn('f', -0.26, 0); inn('c', 0.46, 0); inn('s', 0.36, 0.34 * (d || 1)); inn('b', 0.86, 0); inn('d', 0.42, -0.34 * (d || 1)); inn('q', 0.64, -0.36 * (d || 1)); }
+      else if (L.tall) { inn('f', -0.26, 0); inn('c', d ? 0.46 : 0.54, 0); inn('s', 0.36, 0.34 * (d || 1)); inn('b', 0.86, 0); inn('d', 0.42, -0.34 * (d || 1)); inn('q', 0.64, -0.36 * (d || 1)); }
       else { inn('f', -0.24, 0); inn('c', 0.34, 0); inn('s', 0.3, 0.31 * (d || 1)); inn('b', 0.62, 0); inn('d', 0.32, -0.34 * (d || 1)); inn('q', 0.5, -0.3 * (d || 1)); }
+      if (i) { var u = L.px / (L.dist - (s.bz - L.tz) * Math.cos(L.pitch)), y = H / 2 + (s.bz - L.tz) * Math.sin(L.pitch) * u, x = W / 2 + s.bx * u; if (x > L.bet.x - 16 && x < L.bet.r + 16 && y > L.bet.y - (L.low ? 4 : 46)) { if (L.low) px('b', L.bet.x - 94, L.bet.y + 16); else s.bz = ground(0, L.bet.y - 46)[1]; } } // a bet never lies under the slider
     });
   }
   function ground(x, y) { // the point on the felt behind this pixel
@@ -244,33 +239,34 @@ function Table3D(canvas, o) {
 
   /* The shape of the table and where to stand, from the space there is. */
   function size() {
-    var z = o.space(), was = L, tall = z.w < z.h * 0.9, k, d = 5, tz = 0.1, b = tall ? 2 : z.h < 560 ? 1 : 1.35, y; W = z.w; H = z.h; if (!W || !H) return;
+    var z = o.space(), was = L, tall = z.w < z.h * 0.9, low = !tall && z.h < 560, k, d = 5, tz = 0.1, b = tall ? 2.5 : low ? 1 : 1.35, far = !tall || seated % 2 === 0, y; W = z.w; H = z.h; if (!W || !H) return;
     cam.aspect = W / H; cam.fov = tall ? 58 : 40; cam.updateProjectionMatrix();
-    L = { tall: tall, px: H / 2 / Math.tan(cam.fov * PI / 360), pitch: (tall ? 46 : 40) * PI / 180, low: !tall && H < 560, a: 1, small: was ? was.small : 5, hole: z.hole, open: z.open, lamp: 3.7, middle: tall ? -0.1 : 0 };
-    y = function (at) { return H / 2 + L.px * (at - tz) * Math.sin(L.pitch) / (d - (at - tz) * Math.cos(L.pitch)); };
-    for (k = 0; k < 90; k++) { // the near and far edges where they were asked for; on a tall screen the sides of the rail just fit, and the table is as long as that leaves room for
-      if (tall) { d = L.px * 1.25 / (W / 2) + 0.4 * Math.cos(L.pitch); b = clamp(b + (z.near - z.far - y(b) + y(-b)) * 0.5 * d / L.px, 1.1, 3); } else d = clamp(d * (1 + 0.6 * ((y(b) - y(-b)) / (z.near - z.far) - 1)), 2, 14);
-      tz += ((y(b) + y(-b)) / 2 - (z.near + z.far) / 2) * 0.6 * d / L.px;
+    L = { tall: tall, low: low, px: H / 2 / Math.tan(cam.fov * PI / 360), pitch: (tall ? 54 : 40) * PI / 180, a: 1, small: was ? was.small : 5, hole: z.hole, bet: z.bet, open: z.open, middle: tall ? -0.1 : 0 };
+    y = function (up, at) { var s = Math.sin(L.pitch), c = Math.cos(L.pitch); return H / 2 - L.px * (up * c - (at - tz) * s) / (d - up * s - (at - tz) * c); }; // how far down the screen something on the middle line is
+    for (k = 0; k < 160; k++) { // on a tall screen the sides of the rail just fit, and the table is as long as that leaves room for
+      var gap = (far ? y(0.118 + 0.576 * (tall ? 1 : 0.78), -b - 0.25) - 4 : y(0.13, -b - 0.36) - 12) - z.top; tz += (y(0, b) - z.near) * 0.5 * d / L.px;
+      if (tall) { d = L.px * 1.25 / (W / 2) + 0.4 * Math.cos(L.pitch); b = clamp(b + gap * 0.4 * d / L.px, 1.1, 3.8); } else d = clamp(d * (1 - 0.5 * gap / (z.near - z.top)), 2, 14);
     }
-    L.b = b; L.dist = d; L.tz = tz; L.potx = 0; k = L.hole[0]; L.arm = Math.min(2.3, ground(k.x, k.y + k.w * 0.75)[2] * 0.72); // how far off you hold your cards: never so far that they'd go into the table
-    if (tall) { L.board = -b * 0.235; L.pot = L.board + 0.56; L.say = L.pot + 0.43; L.mark = L.pot + 0.02; }
+    L.b = b; L.dist = d; L.tz = tz; L.potx = 0; L.lamp = Math.max(3.7, Math.sin(L.pitch) * d + 0.9); // the lamp hangs above you, out of sight
+    k = L.hole[0]; L.arm = Math.min(2.3, ground(k.x, k.y + k.w * 0.75)[2] * 0.72); // how far off you hold your cards: never so far that they'd go into the table
+    if (tall) { L.board = -b * (b < 2 ? 0.235 : 0.19); L.pot = L.board + 0.56; L.say = L.pot + 0.43; L.mark = L.pot + 0.02; }
     else { // between the far edge and the top of your cards
-      L.a = clamp(W * 0.49 * d / L.px - 0.3, 1.1, 2.3 * b); L.mark = 0.1; var top = k.y - k.w * 0.71, down = function (f) { return ground(W / 2, z.far + (top - z.far) * f)[1]; }, g = ground(W / 2 + 150, k.y - 28);
+      L.a = clamp(W * 0.49 * d / L.px - 0.3, 1.1, 2.3 * b); L.mark = 0.1; var top = k.y - k.w * 0.71, edge = y(0, -b), down = function (f) { return ground(W / 2, edge + (top - edge) * f)[1]; }, g = ground(W / 2 + 150, k.y - 28);
       L.board = down(L.low ? 0.52 : 0.55); if (L.low) { L.potx = g[0]; L.pot = g[1]; L.say = down(0.9); } else { L.pot = down(0.86); L.say = down(0.24); }
     }
     sharpen(); build(L.a, b);
-    if (was && was.order) { seats(was.order); var m = M; M = null; if (m) show(m); }
+    if (M) { var m = M; M = null; show(m); }
     shadow = 3; stir(0.5);
   }
 
   function sharpen() { gl.setPixelRatio(o.ratio || Math.max(1, Math.min(window.devicePixelRatio || 1, [2, 1.5, 1.1][level], Math.sqrt(3.2e6 / (W * H))))); gl.setSize(W, H, false); DUST.px.value = L.px * gl.getPixelRatio(); }
 
   /* ---------- the camera ---------- */
-  var fly = null, look = { x: 0, y: 0, tx: 0, ty: 0, gx: 0, gy: 0, held: false }, mood = { now: 0, to: 0 }, round = { on: false, a: 0, k: 0 };
+  var fly = null, look = { x: 0, y: 0, tx: 0, ty: 0, gx: 0, gy: 0, held: false }, mood = { now: 0, to: 0 };
   function stand(sway) { // sway: breathing a little, which the labels don't follow
-    var k = calm || !sway ? 0 : 1, yaw = look.x + round.a * round.k + k * Math.sin(now * 0.23) * 0.011, p = L.pitch + look.y + k * Math.sin(now * 0.31 + 1) * 0.005 - mood.now * 0.07 - round.k * 0.12, d = L.dist * (1 - mood.now * 0.07 + round.k * 0.1), tz = mix(mix(L.tz, L.board, mood.now * 0.4), 0, round.k);
+    var k = calm || !sway ? 0 : 1, yaw = look.x + k * Math.sin(now * 0.23) * 0.011, p = L.pitch + look.y + k * Math.sin(now * 0.31 + 1) * 0.005 - mood.now * 0.07, d = L.dist * (1 - mood.now * 0.07), tz = mix(L.tz, L.board, mood.now * 0.4);
     if (fly) { var f = clamp((now - fly.t0) / fly.secs, 0, 1), g = soft(clamp((f - 0.28) / 0.72, 0, 1)); p = mix(1.553, p, g); d = mix(L.dist * fly.far, d, both(f)); yaw = mix(fly.yaw, yaw, soft(f)); tz = mix(L.middle, tz, g); }
-    p = clamp(p, 0.2, 1.555); hall.color.setScalar(mix(0.2, 0.8, soft(clamp((p - 0.9) / 0.6, 0, 1)))); cam.position.set(Math.sin(yaw) * Math.cos(p) * d, Math.sin(p) * d, tz + Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, 0, tz); cam.updateMatrixWorld();
+    p = clamp(p, 0.2, 1.555); hall.color.setScalar(mix(0.05, 0.8, soft(clamp((p - 0.9) / 0.6, 0, 1)))); cam.position.set(Math.sin(yaw) * Math.cos(p) * d, Math.sin(p) * d, tz + Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, 0, tz); cam.updateMatrixWorld();
   }
   function seen(x, y, z) { v3.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); var d = -v3.z, u = L.px / d; return [W / 2 + v3.x * u, H / 2 - v3.y * u, d]; } // across, down, and how far off
   function label(s) { return seen(s.fx, s.y, s.fz + (s.me ? 0 : 0.1)); } // the top of a name
@@ -284,13 +280,13 @@ function Table3D(canvas, o) {
          seats: [{k, tint, stack, bet, cards, order, turn, won, folded, out, gone}]}, you first.
      k and btn are seats' keys. pot leaves out the bets still in front of people. */
   function show(m) {
-    now = clock(); if (!L) { M = m; return; } var was = M, keys = m.seats.map(function (s) { return s.k; }), snap = !was || keys.join() !== L.order.join(), old = {}, pot = heap('p'), i, j; M = m; L.small = m.small; if (snap) { if (!L.order || keys.join() !== L.order.join()) seats(keys); }
+    now = clock(); if (!L || m.seats.length !== seated) { seated = m.seats.length; M = m; return size(); } var was = M, keys = m.seats.map(function (s) { return s.k; }), snap = !was || keys.join() !== L.order.join(), old = {}, pot = heap('p'), i, j; M = m; L.small = m.small; if (snap) { if (!L.order || keys.join() !== L.order.join()) seats(keys); }
     Object.keys(figs).forEach(function (k) { if (L.at[k]) return; scene.remove(figs[k].g); figs[k].m.dispose(); delete figs[k]; ['s' + k, 'b' + k].forEach(function (h) { if (heaps[h]) heaps[h].c.forEach(function (c) { chips.splice(chips.indexOf(c), 1); }); delete heaps[h]; }); });
     if (snap) { Object.keys(cards).forEach(function (k) { drop(cards[k]); delete cards[k]; }); m.seats.forEach(function (s) { makeUp(heap('s' + s.k), s.stack, plenty(s), true); makeUp(heap('b' + s.k), s.bet, 4, true); }); makeUp(pot, m.pot, 6 + m.pot / m.start * 20, true); }
     else { was.seats.forEach(function (s) { old[s.k] = s; }); if (was.hand !== m.hand) Object.keys(cards).forEach(function (k) { away(k, fromPack(), { secs: 0.4, lift: 0.1, wait: rnd() * 0.12 }); }); moveMoney(m, old, pot); }
     showBoard(m, was, snap); m.seats.forEach(function (s, i) { if (i) { showTheirs(m, s, i, snap); showPlayer(s, snap); } }); showMine(m, snap);
     var b = L.at[m.btn]; puck.visible = !!b; pack.visible = !!b && !L.crowd; if (b) { pack.to = V(b.dx, 0.0355, b.dz); puck.to = V(b.qx, 0.014, b.qz); pack.quaternion.copy(spin(Y, b.yaw + 0.12).multiply(FLAT)); if (snap) { pack.position.copy(pack.to); puck.position.copy(puck.to); } }
-    b = L.at[m.turn]; if (b) LED.at.value = b.u; mood.led = b ? 1 : 0; mood.all = m.win.length ? 0.45 : 0; mood.to = m.drama ? 1 : 0; if (snap) { LED.on.value = mood.led; mood.now = mood.to; }
+    b = L.at[m.turn]; if (b) LED.at.value = b.u; mood.led = b ? 1 : 0; mood.to = m.drama ? 1 : 0; if (snap) { LED.on.value = mood.led; mood.now = mood.to; }
     stir(0.8);
   }
   function plenty(s) { return clamp((7 + 11 * Math.sqrt(s.stack / Math.max(1, M.start))) * (L.crowd && !L.at[s.k].me ? 0.7 : 1), 3, 34); } // how many chips look right for what somebody has
@@ -303,12 +299,11 @@ function Table3D(canvas, o) {
     swept.forEach(function (h) { pass(h, pot, h.c.slice(), wait, 0.5, 0.02); }); if (swept.length) wait += 0.6;
     if (gains.length && pot.c.length && !m.pot) { // the pot goes to whoever won it
       var all = pot.c.slice(), i = 0; wait += 0.1; gains.forEach(function (g, j) { var n = j === gains.length - 1 ? all.length : i + Math.round(all.length * g[1] / total); pass(pot, heap('s' + g[0]), all.slice(i, n), wait, 0.62, 0.018); i = n; }); wait += 0.9;
-      gains.forEach(function (g) { if (m.win.some(function (w) { return w[0] === g[0]; })) later(wait - 0.35, function () { var s = L.at[g[0]]; if (s && !s.me) { figs[g[0]].hop = now; gold(V(s.fx, 0.35, s.fz)); } else if (s) gold(V(s.sx, 0.25, s.sz)); }); });
     } else if (!m.pot && pot.c.length && !swept.length) makeUp(pot, 0, 0);
     if (pot.c.length > 60) later(wait, function () { makeUp(pot, M.pot, 42); });
     m.seats.forEach(function (s) { if (old[s.k].stack !== s.stack) later(wait + (gains.length ? 0.1 : 0.55), function () { var q = M && M.seats.filter(function (x) { return x.k === s.k; })[0]; if (q) makeUp(heap('s' + q.k), q.stack, plenty(q)); }); });
   }
-  function rate(k, m) { k.hot = m.hot.length > 0 && m.hot.indexOf(k.face) >= 0; k.shade = m.hot.length && k.face !== null && !k.hot ? 0.36 : 1; } // the five that won shine, and the rest step back
+  function rate(k, m) { k.hot = m.hot.length > 0 && m.hot.indexOf(k.face) >= 0; k.shade = m.hot.length && k.face !== null && !k.hot ? 0.5 : 1; } // the five that won stand out, and the rest step back
   function showBoard(m, was, snap) {
     var had = snap ? 9 : m.board.filter(function (c, i) { return cards['b' + i]; }).length;
     m.board.forEach(function (c, i) {
@@ -334,7 +329,7 @@ function Table3D(canvas, o) {
     }
   }
   function showPlayer(s, snap) {
-    var f = figs[s.k] || (figs[s.k] = figure(s.tint)), a = L.at[s.k], fresh = f.x === undefined; f.x = a.fx; f.z = a.fz; f.y = a.y; f.yaw = a.yaw; f.to = { dim: s.out ? 0.72 : s.folded ? 0.5 : 0, lean: s.turn ? 0.16 : s.folded ? -0.1 : 0, fall: s.gone ? 1 : 0, glow: s.turn || s.won ? 1 : 0 };
+    var f = figs[s.k] || (figs[s.k] = figure(s.tint)), a = L.at[s.k], fresh = f.x === undefined; f.x = a.fx; f.z = a.fz; f.y = a.y; f.yaw = a.yaw; f.to = { dim: s.out ? 0.72 : s.folded ? 0.5 : 0, lean: s.turn ? 0.16 : s.folded ? -0.1 : 0, fall: s.gone ? 1 : 0, glow: s.turn ? 1 : 0 };
     if (snap || fresh) { f.g.position.set(f.x, f.y, f.z); f.dim = f.to.dim; f.fall = f.to.fall; }
   }
   function later(secs, fn) { jobs.push({ t: now + (calm ? 0 : secs), fn: fn }); stir(secs + 0.3); }
@@ -344,18 +339,18 @@ function Table3D(canvas, o) {
   var shadow = 3, due = true, on = false, raf = 0, seenAt = 0, drawn = 0, ticked = 0, sum = 0, count = -20, landed = true;
   function frame() {
     var i, k, live = false; now = clock(); pace60 = clamp((now - seenAt) * 60, 0.1, 8); seenAt = now; for (i = 0; i < jobs.length; i++) if (jobs[i].t <= now) jobs.splice(i--, 1)[0].fn(); if (!L || !L.order) return false;
-    look.x = near(look.x, look.tx + look.gx, look.held ? 0.3 : 0.07); look.y = near(look.y, look.ty + look.gy, look.held ? 0.3 : 0.07); mood.now = near(mood.now, mood.to, calm ? 1 : 0.03); round.k = near(round.k, round.on && !calm ? 1 : 0, 0.03); if (round.on) round.a = (round.a + 0.0022 * pace60) % TAU; else if (round.k < 0.01) round.a = 0; else round.a = near(round.a, round.a > PI ? TAU : 0, 0.05);
+    look.x = near(look.x, look.tx + look.gx, look.held ? 0.3 : 0.07); look.y = near(look.y, look.ty + look.gy, look.held ? 0.3 : 0.07); mood.now = near(mood.now, mood.to, calm ? 1 : 0.03);
     if (fly && !landed && now > fly.t0 + fly.secs * 0.7) { landed = true; if (o.landed) o.landed(); } if (fly && now > fly.t0 + fly.secs) fly = null;
     stand(false); tellPage(); stand(true); sun.intensity = sun.power0 * (1 - 0.3 * mood.now); scene.environmentIntensity = SHINE * (1 - 0.4 * mood.now);
     if (moveChips()) live = true; for (k in cards) if (moveCard(cards[k])) live = true; for (i = leaving.length - 1; i >= 0; i--) { moveCard(leaving[i]); live = true; if (now > leaving[i].end) drop(leaving.splice(i, 1)[0]); } for (k in figs) if (moveFigure(figs[k])) live = true;
     if (pack.to && (pack.position.distanceTo(pack.to) > 0.001 || puck.position.distanceTo(puck.to) > 0.001)) { k = near(0, 1, calm ? 1 : 0.1); pack.position.lerp(pack.to, k); puck.position.lerp(puck.to, k); live = true; }
-    LED.on.value = near(LED.on.value, mood.led || 0, 0.12); LED.all.value = near(LED.all.value, mood.all || 0, 0.06); LED.t.value = DUST.t.value = now; if (puff.visible) { PUFF.t.value = now - puff.t0; if (PUFF.t.value > 9) puff.visible = false; }
+    LED.on.value = near(LED.on.value, mood.led || 0, 0.12); DUST.t.value = now;
     if (live) shadow = 2; if (shadow > 0) { shadow--; gl.shadowMap.needsUpdate = true; } gl.render(scene, cam); if (fly && !fly.ready) { fly.ready = true; i = clock() - now; fly.t0 += i; busy += i; } return live;
   }
   /* Full speed while something moves, half speed while it only breathes, and nothing at all once
      the table has been left alone for a while. */
   function tick(t) {
-    raf = 0; if (!on) return; var moving = now < busy || !!fly || look.held || round.k > 0 || Math.abs(look.x - look.tx - look.gx) + Math.abs(look.y - look.ty - look.gy) + Math.abs(mood.now - mood.to) > 0.002, step = t - ticked; ticked = t;
+    raf = 0; if (!on) return; var moving = now < busy || !!fly || look.held || Math.abs(look.x - look.tx - look.gx) + Math.abs(look.y - look.ty - look.gy) + Math.abs(mood.now - mood.to) > 0.002, step = t - ticked; ticked = t;
     if (!moving && !due && (calm || clock() - woken > 30)) return; raf = requestAnimationFrame(tick); if (!moving && t - drawn < 30) return; drawn = t; due = false; if (frame()) busy = Math.max(busy, now + 0.1); if (moving && step < 300) pace(step);
   }
   function pace(ms) { // too slow: draw it more simply, and if even that is too much, say so
@@ -365,7 +360,6 @@ function Table3D(canvas, o) {
   function stir(secs) { now = clock(); busy = Math.max(busy, now + (secs || 0)); woken = now; due = true; if (on && !raf) raf = requestAnimationFrame(tick); }
   canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); on = false; if (o.lost) o.lost(); });
 
-  size();
   return {
     show: show, timer: timer, size: size, frame: frame,
     enter: function (secs) { now = clock(); landed = false; if (calm || !secs) { landed = true; fly = null; if (o.landed) o.landed(); return; } fly = { t0: now + 0.05, secs: secs, far: 3.4, yaw: 1.05, ready: false }; stir(secs + 0.3); },
@@ -373,8 +367,7 @@ function Table3D(canvas, o) {
     glance: function (x, y) { if (calm) return; look.gx = -x * 0.05; look.gy = -y * 0.035; stir(0.4); }, // where the mouse is, from -1 to 1 each way
     hurry: function () { if (!fly) return; var f = clamp((now - fly.t0) / fly.secs, 0, 1); fly.secs = Math.min(fly.secs, 1.1); fly.t0 = now - f * fly.secs; },
     drop: function () { look.held = false; look.tx = look.ty = 0; stir(1.5); },
-    lap: function (go) { if (round.on !== go) { round.on = go; if (go && !calm) gold(V(), true); stir(2); } },
-    clear: function () { M = null; jobs = []; chips = []; heaps = {}; Object.keys(cards).forEach(function (k) { drop(cards[k]); }); leaving.forEach(drop); cards = {}; leaving = []; Object.keys(figs).forEach(function (k) { scene.remove(figs[k].g); figs[k].m.dispose(); }); figs = {}; mood.to = mood.now = 0; round.on = false; round.k = 0; if (L) L.order = null; },
+    clear: function () { M = null; jobs = []; chips = []; heaps = {}; Object.keys(cards).forEach(function (k) { drop(cards[k]); }); leaving.forEach(drop); cards = {}; leaving = []; Object.keys(figs).forEach(function (k) { scene.remove(figs[k].g); figs[k].m.dispose(); }); figs = {}; mood.to = mood.now = 0; if (L) L.order = null; },
     play: function () { on = true; count = -20; sum = 0; stir(0.5); }, rest: function () { on = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
     stop: function () { on = false; if (raf) cancelAnimationFrame(raf); scene.traverse(function (x) { if (x.geometry) x.geometry.dispose(); [].concat(x.material || []).forEach(function (m) { ['map', 'bumpMap', 'metalnessMap', 'emissiveMap'].forEach(function (k) { if (m[k]) m[k].dispose(); }); m.dispose(); }); }); scene.environment.dispose(); gl.dispose(); },
     get drawing() { return gl.info; }, get at() { return L; }, get cards() { var all = {}; Object.keys(cards).forEach(function (k) { all[k] = cards[k].face; }); return all; }, get landed() { return landed; } // for the tests

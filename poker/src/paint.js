@@ -2,7 +2,7 @@
    outline of the table itself. Nothing is loaded, it's all drawn here when a game opens. */
 function Paint3D(T) {
   'use strict';
-  var TAU = Math.PI * 2, PI = Math.PI, CREAM = '#fdfaf1', RED = '#b3312c', INK = '#221d18', FOIL = '#d9a94e';
+  var TAU = Math.PI * 2, PI = Math.PI, RED = '#8f2529', INK = '#282220', BACK = '#4a1519', GILT = '#a98757';
   function dice(seed) { return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; } // the same every time, so the wood keeps its grain
   function paper(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
   /* A drawing as something to wrap round a shape. data: numbers rather than colours. tile: repeats, this often. */
@@ -54,12 +54,10 @@ function Paint3D(T) {
     return shape(pos, nor, uv, idx);
   }
 
-  /* ---------- suits and crowns ---------- */
+  /* ---------- suits ---------- */
   var SPADE = 'M0-28C8-14 30-4 30 11C30 25 12 28 4 16C5 24 8 28 13 30L-13 30C-8 28-5 24-4 16C-12 28-30 25-30 11C-30-4-8-14 0-28Z', HEART = 'M0 29C-9 15-30 3-30-11C-30-25-10-30 0-14C10-30 30-25 30-11C30 3 9 15 0 29Z',
     CLUB = 'M0-29C8-29 14-23 14-15C14-11 12-7 9-4C12-6 15-6 17-6C25-6 31 0 31 7C31 15 25 20 17 20C12 20 7 18 4 14C5 23 8 28 13 30L-13 30C-8 28-5 23-4 14C-7 18-12 20-17 20C-25 20-31 15-31 7C-31 0-25-6-17-6C-15-6-12-6-9-4C-12-7-14-11-14-15C-14-23-8-29 0-29Z',
     DIAMOND = 'M0-31C6-19 14-9 23 0C14 9 6 19 0 31C-6 19-14 9-23 0C-14-9-6-19 0-31Z', SUITS = [SPADE, HEART, CLUB, DIAMOND];
-  var CROWN = { 11: 'M-25 15L-30-13L-15 0L0-24L15 0L30-13L25 15ZM-24 19L24 19L24 27L-24 27Z', 10: 'M-26 14C-30 2-31-6-31-12C-24-10-20-6-17-1C-15-10-8-20 0-27C8-20 15-10 17-1C20-6 24-10 31-12C31-6 30 2 26 14ZM-24 18L24 18L24 26L-24 26Z',
-    9: 'M0-30C7-20 12-12 6-2C4 2 3 5 3 8C8 4 10-3 16-7C24-12 33-4 28 5C26 10 20 11 17 8C18 13 13 16 7 16L7 27L-7 27L-7 16C-13 16-18 13-17 8C-20 11-26 10-28 5C-33-4-24-12-16-7C-10-3-8 4-3 8C-3 5-4 2-6-2C-12-12-7-20 0-30Z' }; // king, queen, jack
   function glyph(g, path, x, y, size, turn) { g.save(); g.translate(x, y); if (turn) g.rotate(turn); g.scale(size / 62, size / 62); g.fill(new Path2D(path)); g.restore(); }
 
   /* ---------- cloth, wood, leather, carpet ---------- */
@@ -107,11 +105,6 @@ function Paint3D(T) {
   }
   /* A soft round glow or shadow. stops: [[how far out, colour], …] */
   function glow(stops) { var c = paper(128, 128), g = c.getContext('2d'), p = g.createRadialGradient(64, 64, 0, 64, 64, 64); stops.forEach(function (s) { p.addColorStop(s[0], s[1]); }); g.fillStyle = p; g.fillRect(0, 0, 128, 128); return picture(c); }
-  function aura() { // the same round the edge of a card
-    var c = paper(128, 160), g = c.getContext('2d'), i; g.globalCompositeOperation = 'lighter';
-    for (i = 0; i < 14; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.02 + i * 0.008) + ')'; box(g, 4 + i * 1.5, 4 + i * 1.5, 120 - i * 3, 152 - i * 3, 24 - i); g.fill(); }
-    return picture(c);
-  }
   function another() { // one of the other tables in the hall, out of focus
     var c = paper(192, 288), g = c.getContext('2d'), i, blob = function (r, stops, sx, sy) { g.save(); g.translate(96, 144); g.scale(sx, sy); var p = g.createRadialGradient(0, 0, 0, 0, 0, r); stops.forEach(function (q) { p.addColorStop(q[0], q[1]); }); g.fillStyle = p; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore(); };
     blob(96, [[0, 'rgba(255,190,110,.30)'], [0.5, 'rgba(255,180,100,.14)'], [1, 'rgba(255,170,90,0)']], 1, 1.5);
@@ -124,28 +117,22 @@ function Paint3D(T) {
   /* ---------- cards ---------- */
   var W = 300, H = 426;
   function box(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-  /* The picture, and with it a plan of which parts are gold leaf. */
-  function leaf(draw) {
-    var c = paper(W, H), m = paper(W / 2, H / 2), g = c.getContext('2d'), k = m.getContext('2d'); k.scale(0.5, 0.5); k.fillStyle = 'rgb(0,118,0)'; k.fillRect(0, 0, W, H);
-    draw(g, function (fn, tint) { g.save(); g.fillStyle = g.strokeStyle = tint || FOIL; fn(g); g.restore(); k.save(); k.fillStyle = k.strokeStyle = 'rgb(0,62,255)'; fn(k); k.restore(); });
-    return { map: picture(c, { sharp: 16 }), foil: picture(m, { data: 1, sharp: 8 }) };
+  function write(g, text, x, y, high, most) { // letters standing on y and centred on x, squeezed if they'd be wider than most
+    var k = high / 200, gap = 14, wide = -gap, i, l; for (i = 0; i < text.length; i++) wide += LETTERS[text[i]][1] + gap;
+    g.save(); g.translate(x, y); g.scale(Math.min(k, most / wide), k); g.translate(-wide / 2, 0); for (i = 0; i < text.length; i++) { l = LETTERS[text[i]]; g.translate(l[1] / 2, 0); g.fill(new Path2D(l[0])); g.translate(l[1] / 2 + gap, 0); } g.restore();
+  }
+  function stock(g) { // ivory card, a touch darker towards the edges
+    var p = g.createRadialGradient(W / 2, H * 0.45, 30, W / 2, H / 2, H * 0.7); p.addColorStop(0, '#f8f1e3'); p.addColorStop(1, '#e6dac3'); g.fillStyle = p; g.fillRect(0, 0, W, H);
   }
   function face(rank, suit) { // rank 0 is a two and 12 an ace
-    return leaf(function (g, gold) {
-      var p = g.createLinearGradient(0, 0, 0, H), name = rank === 8 ? '10' : '23456789TJQKA'[rank], court = CROWN[rank], ace = rank === 12;
-      p.addColorStop(0, '#fffdf7'); p.addColorStop(1, '#f6eedc'); g.fillStyle = p; g.fillRect(0, 0, W, H);
-      if (court || ace) gold(function (q) { q.lineWidth = 3.5; box(q, 13, 13, W - 26, H - 26, 20); q.stroke(); });
-      g.fillStyle = suit % 2 ? RED : INK; g.font = '700 142px Georgia, "Times New Roman", serif'; g.save(); g.translate(28, 134); if (name === '10') g.scale(0.8, 1); g.fillText(name, 0, 0); g.restore();
-      glyph(g, SUITS[suit], 70, 190, 66); glyph(g, SUITS[suit], ace ? 192 : 196, ace ? 286 : court ? 322 : 300, ace ? 178 : court ? 126 : 166);
-      if (court) gold(function (q) { glyph(q, court, 196, 196, 112); }); if (ace) gold(function (q) { q.beginPath(); q.arc(192, suit === 2 ? 274 : 284, 7, 0, TAU); q.fill(); });
-    });
+    var c = paper(W, H), g = c.getContext('2d'), name = rank === 8 ? '10' : '23456789TJQKA'[rank], i; stock(g); g.fillStyle = suit % 2 ? RED : INK;
+    for (i = 0; i < 2; i++) { if (i) { g.translate(W, H); g.rotate(PI); } write(g, name, 52, 128, 102, 70); glyph(g, SUITS[suit], 52, 173, 56); }
+    glyph(g, SUITS[suit], W / 2, H / 2, rank === 12 ? 130 : 106); return picture(c, { sharp: 16 });
   }
-  function back() {
-    return leaf(function (g, gold) {
-      g.fillStyle = CREAM; g.fillRect(0, 0, W, H); var p = g.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, H * 0.62); p.addColorStop(0, '#8d2222'); p.addColorStop(1, '#4d0f12'); g.fillStyle = p; box(g, 15, 15, W - 30, H - 30, 18); g.fill();
-      gold(function (q) { box(q, 26, 26, W - 52, H - 52, 12); q.lineWidth = 3; q.stroke(); q.clip(); q.lineWidth = 2; q.beginPath(); for (var i = -H; i < W + H; i += 27) { q.moveTo(i, 0); q.lineTo(i + H, H); q.moveTo(i, H); q.lineTo(i + H, 0); } q.stroke(); }, 'rgba(226,178,88,.8)');
-      g.fillStyle = '#5c1316'; g.beginPath(); g.ellipse(W / 2, H / 2, 66, 84, 0, 0, TAU); g.fill(); gold(function (q) { q.lineWidth = 4; q.beginPath(); q.ellipse(W / 2, H / 2, 66, 84, 0, 0, TAU); q.stroke(); glyph(q, SPADE, W / 2, H / 2, 84); });
-    });
+  function back() { // burgundy, with the faintest of weaves
+    var c = paper(W, H), g = c.getContext('2d'), p = g.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, H * 0.6), i; stock(g); g.fillStyle = BACK; box(g, 17, 17, W - 34, H - 34, 16); g.fill();
+    g.save(); g.clip(); g.strokeStyle = 'rgba(255,225,200,.1)'; g.lineWidth = 1.6; g.beginPath(); for (i = -H; i < W + H; i += 18) { g.moveTo(i, 0); g.lineTo(i + H, H); g.moveTo(i, H); g.lineTo(i + H, 0); } g.stroke(); p.addColorStop(0, 'rgba(0,0,0,0)'); p.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = p; g.fillRect(0, 0, W, H); g.restore();
+    g.strokeStyle = GILT; g.lineWidth = 2.5; box(g, 29, 29, W - 58, H - 58, 9); g.stroke(); g.fillStyle = BACK; g.beginPath(); g.ellipse(W / 2, H / 2, 46, 58, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = GILT; glyph(g, SPADE, W / 2, H / 2, 52); return picture(c, { sharp: 16 });
   }
   /* A card: rounded corners, a little thickness, and enough rows across it to let it curl. */
   function card(w, h) {
@@ -176,7 +163,7 @@ function Paint3D(T) {
     g.fillStyle = base; g.fillRect(0, 0, 256, 320); g.fillStyle = light; for (i = 0; i < 8; i++) { wedge(i / 8 * TAU, 0.17, 92, 136); g.fillRect(i * 32 - 5.5, 258, 11, 62); } g.fillRect(250.5, 258, 6, 62);
     g.fillStyle = 'rgba(0,0,0,.22)'; for (i = 0; i < 8; i++) wedge((i + 0.5) / 8 * TAU, 0.05, 98, 120); ring(92, 2.5, 'rgba(0,0,0,.28)'); ring(84, 3, light);
     var p = g.createRadialGradient(x, x, 10, x, x, 76); p.addColorStop(0, '#fffdf5'); p.addColorStop(1, '#eee2c6'); g.fillStyle = p; g.beginPath(); g.arc(x, x, 74, 0, TAU); g.fill(); ring(68, 2.5, '#c69a45');
-    g.fillStyle = '#2a211a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 ' + [0, 78, 68, 54, 42][n.length] + 'px Georgia, serif'; g.fillText(n, x, x + 4); g.fillStyle = base; glyph(g, SPADE, x, x - 50, 18); glyph(g, SPADE, x, x + 50, 18, PI);
+    i = [0, 58, 52, 42, 34][n.length]; g.fillStyle = '#2a211a'; write(g, n, x, x + i / 2, i, 112); g.fillStyle = base; glyph(g, SPADE, x, x - 50, 18); glyph(g, SPADE, x, x + 50, 18, PI);
     return picture(c, { sharp: 8 });
   }
   function chip(r, t, seg) {
@@ -201,6 +188,6 @@ function Paint3D(T) {
   }
   function smallest(n, blind) { var d = 6; while (d > 0 && DENOMS[d - 1][0] <= blind && n % DENOMS[d - 1][0] === 0) d--; return d; } // the biggest kind that can still pay this exactly
 
-  return { TAU: TAU, dice: dice, paper: paper, picture: picture, outline: outline, sweep: sweep, bulge: bulge, top: top, wool: wool, timber: timber, hide: hide, carpet: carpet, print: print, glow: glow, aura: aura, another: another,
+  return { TAU: TAU, dice: dice, paper: paper, picture: picture, outline: outline, sweep: sweep, bulge: bulge, top: top, wool: wool, timber: timber, hide: hide, carpet: carpet, print: print, glow: glow, another: another,
     face: face, back: back, card: card, curl: curl, chipFace: chipFace, chip: chip, change: change, smallest: smallest };
 }

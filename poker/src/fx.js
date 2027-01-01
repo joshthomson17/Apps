@@ -68,17 +68,6 @@ var Fx = (function () {
       a.onfinish = a.oncancel = function () { e.remove(); };
     });
   }
-  function burst(at) { // a little gold when you win
-    if (still || !on() || !at) return;
-    for (var i = 0; i < 22; i++) {
-      var e = document.createElement('i'), a = Math.random() * 6.283, d = 50 + Math.random() * 90, x = at.x + Math.cos(a) * d, y = at.y + Math.sin(a) * d;
-      e.className = 'spark'; layer().appendChild(e);
-      (function (e) {
-        var an = e.animate([{ transform: 'translate(' + at.x + 'px,' + at.y + 'px) scale(1)', opacity: 1 }, { transform: 'translate(' + x + 'px,' + (y - 14) + 'px) scale(.9)', opacity: 1, offset: 0.55 }, { transform: 'translate(' + x + 'px,' + (y + 34) + 'px) scale(.2)', opacity: 0 }], { duration: 900 + Math.random() * 500, easing: OUT, fill: 'both' });
-        an.onfinish = function () { e.remove(); };
-      })(e);
-    }
-  }
   function pop(e) { if (on()) e.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1.12)', offset: 0.55 }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' }); }
 
   /* Roll a number to its new value. */
@@ -96,5 +85,5 @@ var Fx = (function () {
     setTimeout(function () { if (e._run === id) { e._run++; e.textContent = text(to); } }, wait + 600); // even if frames stop coming
   }
   function clear() { layer().textContent = ''; }
-  return { on: on, still: function (v) { still = v; }, box: box, stack: stack, toss: toss, bring: bring, muck: muck, burst: burst, pop: pop, count: count, clear: clear };
+  return { on: on, still: function (v) { still = v; }, box: box, stack: stack, toss: toss, bring: bring, muck: muck, pop: pop, count: count, clear: clear };
 })();

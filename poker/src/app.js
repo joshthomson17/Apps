@@ -103,9 +103,10 @@
   }
   function wanted() { var f = ui.get('flat'); return f === null ? able() : !f; }
   function space() { // what the page leaves for the table
-    var a = $('.area').getBoundingClientRect(), d = $('#acts').getBoundingClientRect(), h = $('#hole').getBoundingClientRect(), g = $('#game'), w = (h.width - 7) / 2; LABELS = { top: a.top, w: g.clientWidth };
+    var a = $('.area').getBoundingClientRect(), d = $('#acts').getBoundingClientRect(), h = $('#hole').getBoundingClientRect(), g = $('#game'), w = (h.width - 7) / 2, B = $('#bet'), b; LABELS = { top: a.top, w: g.clientWidth };
+    B.style.display = 'block'; b = B.getBoundingClientRect(); B.style.display = '';
     if (h.width) space.hole = [0, 1].map(function (j) { return { x: h.left + w / 2 + j * (w + 3), y: h.top + h.height / 2, w: w }; });
-    return { w: g.clientWidth, h: g.clientHeight, near: d.top - 6, far: a.top + a.height * 0.27, open: window.innerWidth < 760 ? 40 : 54, hole: space.hole || [{ x: 60, y: d.top - 60, w: 70 }, { x: 133, y: d.top - 60, w: 70 }] };
+    return { w: g.clientWidth, h: g.clientHeight, near: d.top - 6, top: a.top, bet: { x: b.left, y: b.top, r: b.right }, open: window.innerWidth < 760 ? 40 : 54, hole: space.hole || [{ x: 60, y: d.top - 60, w: 70 }, { x: 133, y: d.top - 60, w: 70 }] };
   }
   function raise(secs) { // put it up, flying in from above
     if (!wanted()) return lower();
@@ -126,7 +127,8 @@
   function lay(e, x, y) { var at = Math.round(x * 2) / 2 + ',' + Math.round(y * 2) / 2; if (e.at === at) return; e.at = at; at = at.split(','); e.style.translate = 'calc(' + at[0] + 'px - 50%) ' + at[1] + 'px'; }
   function place(p) { // move the labels to where the table now has them, keeping names on the screen
     Object.keys(p.seats).forEach(function (k) {
-      var s = U.seats[k], q = p.seats[k]; if (!s) return; var w = (s.half || 36) + 4, x = Math.max(w, Math.min(LABELS.w - w, q.x)), b = s.quiet ? q.quiet : q.bet, t = Math.max(s.tagged || 20, Math.min(LABELS.w - (s.tagged || 20), b[0]));
+      var s = U.seats[k], q = p.seats[k]; if (!s) return; var w = (s.half || 36) + 4, x = Math.max(w, Math.min(LABELS.w - w, q.x)), b = s.quiet ? q.quiet : q.bet, m = s.tagged || 20, t = Math.max(m, Math.min(LABELS.w - m, b[0])), beside = w + m - 6;
+      if (Math.abs(b[1] + 11 - q.y - 19) < 31 && Math.abs(t - x) < beside) t = x + (t < x ? -beside : beside); // never over the name
       lay(s.root, x, q.y - LABELS.top); if (!s.tag.hidden) lay(s.tag, t - x, b[1] - q.y);
     });
     lay($('#pot'), p.pot[0], p.pot[1] - LABELS.top); lay($('#say'), p.say[0], p.say[1] - LABELS.top);
@@ -201,7 +203,7 @@
     renderSeats(S, h, settled, win, shown, hot);
     renderMine(S, h, settled, hot);
     renderActs(S, h, live, me, mine);
-    measure(); if (up) { deep.show(view); deep.lap(ui.showing === 'results'); }
+    measure(); if (up) { deep.show(view); }
     U.first = false;
   }
   function faceText(c) { var r = Engine.rankOf(c); return (r === 8 ? '10' : Engine.RANKS[r]) + SUIT[Engine.suitOf(c)]; }
@@ -231,7 +233,7 @@
       U.paid = h.id;
       if (!U.first && h.res.t !== 'void') win.forEach(function (w) {
         var m = h.r[w[0]].m;
-        setTimeout(function () { var s = U.seats[m]; if (!G || !s) return; var to = Fx.box(s.av); Fx.toss(w[1], pot, to, { most: 12 }); snd.sweep(); if (m === G.table.mid()) setTimeout(function () { Fx.burst(to); }, 480); }, 380);
+        setTimeout(function () { var s = U.seats[m]; if (!G || !s) return; var to = Fx.box(s.av); Fx.toss(w[1], pot, to, { most: 12 }); snd.sweep(); }, 380);
       });
     }
   }
@@ -513,8 +515,7 @@
     rows.sort(function (a, b) { return a.place - b.place; });
     ui.results({ title: w === me ? 'You win!' : nameOf(w) + ' wins', note: ui.count(S.hn, 'hand') + ' played', see: { label: 'See the table' },
       rows: rows.map(function (x) { return { name: nameOf(x.k), place: x.place, win: x.place === 1, me: x.k === me }; }) });
-    if (w !== me) ui.sound('lose'); else if (!up) Fx.burst({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 });
-    soon();
+    if (w !== me) ui.sound('lose');
   }
 
   function label(o, v) { return v >= o.max ? 'All in ' + money(v) : (o.cur ? 'Raise to ' : 'Bet ') + money(v); }
