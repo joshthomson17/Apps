@@ -86,7 +86,10 @@ var Solo = (function () {
   /* Keep the betting so far, and how each player tends to play, from what the whole table saw. */
   p.watch = function (h, last, street) {
     var i = last[0], a = last[1], q = h.r[i], up = a === 'bet' || a === 'raise', k = this.seen[q.m] = this.seen[q.m] || [0, 0, 0, 0, 0, 0, 0, 0];
-    if (street === 'pre') { if (!this.hist.some(function (x) { return x[0] === i; })) { k[0]++; if (up || a === 'call') k[1]++; }
+    if (street === 'pre') {
+      var ups = this.hist.filter(function (x) { return x[1] === 'raise'; }).length, n = h.r.length; for (var z = 8; z < 12; z++) k[z] = k[z] || 0;
+      if (!ups && !(i === 1 && h.cur <= q.bet)) { k[10] += B.opens(n, i); if (up) k[11]++; } else if (ups === 1) { k[8] += B.again(n); if (up) k[9]++; } // raises first in and re-raises: how many were due, how many came
+      if (!this.hist.some(function (x) { return x[0] === i; })) { k[0]++; if (up || a === 'call') k[1]++; }
       else if (h.cur > q.bet && this.hist.some(function (x) { return x[0] === i && x[1] === 'raise'; })) { k[6]++; if (a === 'fold') k[7]++; } } // hands, hands played; own raise re-raised, gave up
     else { if (h.cur > q.bet) { k[2]++; if (a === 'fold') k[3]++; } k[4]++; if (up) k[5]++; } // bets faced, folds; turns, bets
     this.hist.push([i, a, last[2], street]);

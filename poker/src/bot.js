@@ -89,7 +89,7 @@ var Brain = (function () {
   /* ---------- what this seat can see ----------
      i = place in the hand; hist = [[place, action, amount, street]] this hand; seen = each
      member's habits: [hands, hands played, bets faced, folds, turns after the flop, bets,
-     own raises re-raised, given up]. */
+     own raises re-raised, given up; re-raises due, made; first raises due, made]. */
   function view(S, i, hole, board, hist, seen, who) {
     var h = S.hand, n = h.r.length;
     return {
@@ -162,26 +162,8 @@ var Brain = (function () {
 
   var OPEN = [0, 0.48, 0.42, 0.3, 0.23, 0.19, 0.16, 0.14], SHOVE = [0, 0.58, 0.36, 0.28, 0.22, 0.18, 0.155, 0.135];
 
-  /* ---------- medium: tidy starting hands and pot odds, but takes bets at face value ---------- */
+  /* ---------- medium: reads ranges, position and stack depth by rule of thumb, and bluffs a sensible amount ---------- */
   function medium(v, rand) {
-    var o = v.o, R = read(v), p = pct(v.hole) * v.tight, r = rand();
-    if (v.street === 'pre') {
-      if (!R.raises) {
-        if (p < OPEN[Math.min(7, Math.max(1, R.behind))] * 0.75) return raise(v, (2.5 + R.limps + (r < 0.4 ? 0.5 : 0)) * v.bb);
-        return !o.check && (p < 0.45 && R.limps && R.price < 0.35 || p < 0.32 && r < 0.4) ? stay(v) : pass(v);
-      }
-      if (p < 0.03) return raise(v, o.cur * 3);
-      if (o.call > o.stack * 0.35) return p < 0.06 ? stay(v) : pass(v);
-      return p < (R.raises > 1 ? 0.08 : R.price < 0.3 ? 0.42 : 0.25) ? stay(v) : pass(v);
-    }
-    var loose = R.foe.map(function (f) { return { w: Math.max(0.35, f.w), ag: 0, ca: 0 }; }), eq = equity(v.hole, v.board, loose, v.quick ? 60 : 160, rand), fair = 1 / (loose.length + 1);
-    if (o.check) return eq > fair + 0.2 && r < 0.75 || eq < fair && r < 0.07 * v.bold ? raise(v, potBet(v, 0.5 + rand() * 0.2)) : stay(v);
-    if (eq > 0.86 && r < 0.7) return raise(v, potBet(v, 0.8));
-    return eq > R.price + 0.05 + (o.call > o.stack * 0.4 ? 0.08 : 0) ? stay(v) : pass(v);
-  }
-
-  /* ---------- hard: reads ranges, position and stack depth, and bluffs a sensible amount ---------- */
-  function hard(v, rand) {
     var o = v.o, R = read(v), p = pct(v.hole) * v.tight, r = rand(), sims = v.quick ? 90 : 320, eq;
     var bb = v.bb, heads = R.foes.length === 1, big = v.seats[v.i].bet >= bb && v.street === 'pre', odds = R.price;
     if (v.street === 'pre') {
@@ -222,6 +204,216 @@ var Brain = (function () {
     return eq > need ? stay(v) : pass(v);
   }
 
+  /* ---------- hard: thinks it through ----------
+     It keeps a weight on every hand each opponent could hold, and adjusts all of them after each
+     thing they do. Then it plays the rest of the hand out a few thousand times for each choice it
+     has, dealing opponents hands by those weights and letting them answer the way people do, and
+     takes the choice that earns most. Near ties are mixed, so it can't be read. */
+  var CA = new Uint8Array(1326), CB = new Uint8Array(1326), AT = new Int16Array(2704), N2 = 1326, CP = new Float32Array(1326);
+  (function () { for (var a = 0, k = 0; a < 52; a++) for (var b = a + 1; b < 52; b++, k++) { CA[k] = a; CB[k] = b; AT[a * 52 + b] = AT[b * 52 + a] = k; CP[k] = RANK[kind(a, b)]; } })();
+  var sorter = new Float64Array(1326), seven = new Array(7), known = {}, knownN = 0;
+
+  /* For one board: how each of the 1326 hands ranks among them all (0 worst, 1 best, -1 impossible), and what it is drawing to. */
+  function table(board, n) {
+    var key = '', i, k, m = 0, a, b, j;
+    for (i = 0; i < n; i++) key += String.fromCharCode(48 + board[i]);
+    if (known[key]) return known[key];
+    var x = new Float32Array(N2), d = new Float32Array(N2), on = 0, on2 = 0, sc = [0, 0, 0, 0], ranks = 0, v;
+    for (i = 0; i < n; i++) { seven[i] = board[i]; if (board[i] < 26) on |= 1 << board[i]; else on2 |= 1 << board[i] - 26; sc[(board[i] / 13) | 0]++; ranks |= 1 << board[i] % 13; }
+    for (k = 0; k < N2; k++) {
+      a = CA[k]; b = CB[k];
+      if ((a < 26 ? on >> a : on2 >> a - 26) & 1 || (b < 26 ? on >> b : on2 >> b - 26) & 1) { x[k] = -1; continue; }
+      seven[n] = a; seven[n + 1] = b; sorter[m++] = score(seven, n + 2) * 2048 + k;
+    }
+    var run = sorter.subarray(0, m).sort();
+    for (i = 0; i < m; i = j) { v = Math.floor(run[i] / 2048); for (j = i + 1; j < m && Math.floor(run[j] / 2048) === v; j++); for (k = i; k < j; k++) x[run[k] % 2048] = (i + j - 1) / 2 / (m - 1); }
+    if (n < 5) for (k = 0; k < N2; k++) if (x[k] >= 0) { // outs: 9 for a flush, 8 or 4 for a straight
+      a = CA[k]; b = CB[k]; var sa = (a / 13) | 0, sb = (b / 13) | 0, o = 0, all = ranks | 1 << a % 13 | 1 << b % 13, c;
+      if (sa === sb ? sc[sa] === 2 : sc[sa] === 3 || sc[sb] === 3) o = 9;
+      if (straight(all) < 0) { for (c = 0, i = 0; c < 13; c++) if (!(all >> c & 1) && straight(all | 1 << c) >= 0 && straight(ranks | 1 << c) < 0) i++; o += i > 1 ? (o ? 6 : 8) : i ? (o ? 3 : 4) : 0; }
+      if (x[k] < 0.9) d[k] = Math.min(1, o * (n === 3 ? 0.04 : 0.022));
+    }
+    if (knownN++ > 400) { known = {}; knownN = 0; }
+    return known[key] = { x: x, d: d };
+  }
+  function sig(z) { return z > 12 ? 1 : z < -12 ? 0 : 1 / (1 + Math.exp(-z)); }
+
+  /* How a person tends to act with a hand this strong. x = its rank, d = its draw, c = the spot:
+     {f: bet faced as a share of the pot, or 0; up: raises already this street; br: streets the bettor
+     has bet; foes, lead: had the lead before the flop, flop, river}. y = their habits: {call, bet}. -> A[0] fold, A[1] check or call, A[2] bet or raise */
+  var A = [0, 0, 0];
+  function habit(x, d, c, y) {
+    var p;
+    if (!c.f) {
+      p = y.bet * (0.78 * sig((x - 0.72 - 0.05 * (c.foes - 1)) / 0.05) + (c.lead ? c.flop ? 0.34 : 0.18 : 0.06) / c.foes * (x < 0.72 ? 1 : 0) + (x < 0.72 ? d * 0.5 : 0) + (c.river && x < 0.3 ? 0.07 : 0));
+      A[0] = 0; A[2] = Math.min(0.94, p); A[1] = 1 - A[2];
+      return;
+    }
+    var t = 0.27 + 0.42 * c.f / (c.f + 0.6) + 0.05 * (c.br - 1) + (c.up > 1 ? 0.15 : 0) + 0.03 * (c.foes - 1) + y.call - d * 0.75, go = sig((x - t) / 0.06);
+    p = Math.min(0.9, y.bet * ((c.up > 1 ? 0.5 : 0.6) * sig((x - (c.up > 1 ? 0.965 : 0.925)) / 0.018) + d * 0.18 + 0.015));
+    A[0] = (1 - go) * (1 - p * 0.5); A[2] = go * p; A[1] = 1 - A[0] - A[2];
+  }
+  /* What share of hands people open with from seat i of n, and how often they re-raise. */
+  function opens(n, i) { return n === 2 ? 0.7 : OPEN[Math.min(7, i > 1 ? n + 1 - i : 1)]; }
+  function again(n) { return n === 2 ? 0.16 : 0.09; }
+  function keen(got, due, most) { return Math.max(0.5, Math.min(most, ((got || 0) + 2.5) / ((due || 0) + 2.5))); } // how much more or less than usual they do it
+  var EVEN = { call: 0, bet: 1 };
+  function habits(h) { // from what we've seen of them: [.., bets faced, folds, turns, bets, ..]
+    var fold = (h[3] + 9) / (h[2] + 20), bet = (h[5] + 7) / (h[4] + 20);
+    return { call: Math.max(-0.22, Math.min(0.2, (fold - 0.45) * 0.8)), bet: Math.max(0.4, Math.min(2.2, bet / 0.35)) };
+  }
+
+  /* Go back over the hand and weigh up what each opponent can have. */
+  function ranges(v, foes) {
+    var n = v.n, W = {}, Y = {}, L = {}, put = v.seats.map(function () { return 0; }), pot = 0, cur = v.bb, street = 'pre', ups = 0, lead = -1, br = {}, live = n, T = null, moved = {};
+    foes.forEach(function (j) { W[j] = new Float32Array(N2).fill(1); Y[j] = habits(v.seats[j].seen); });
+    put[0] = v.sb; put[1] = v.bb;
+    v.hist.forEach(function (e) {
+      var j = e[0], a = e[1], up = a === 'bet' || a === 'raise', w = W[j], k, h = v.seats[j].seen, y = Y[j];
+      if (e[3] !== street) { street = e[3]; put.forEach(function (x, i) { pot += x; put[i] = 0; }); cur = 0; ups = 0; T = table(v.board, street === 'flop' ? 3 : street === 'turn' ? 4 : 5); }
+      if (w && street === 'pre') {
+        var wide = Math.min(2.2, Math.max(0.55, (h[1] + 5) / (h[0] + 18) / 0.28)), lim = -1, top1 = 0;
+        if (up) lim = ups === 0 ? opens(n, j) * keen(h[11], h[10], 2.5) : ups === 1 ? again(n) * keen(h[9], h[8], 4) : again(n) * 0.35 * keen(h[9], h[8], 3); else if (a === 'call') { lim = (ups === 0 ? 0.6 : ups === 1 ? (e[2] < 2.5 * v.bb && j < 2 ? 0.5 : 0.3) : 0.1) * wide; top1 = ups === 1 ? 0.05 : ups ? 0 : 0.1; }
+        if (up && e[2] > 12 * v.bb && ups < 1) lim = Math.max(0.12, lim * 0.6);
+        if (lim >= 0) lim = L[j] = Math.min(1, lim);
+        if (lim >= 0) for (k = 0; k < N2; k++) w[k] *= Math.max(0.02, sig((lim - CP[k]) / (0.02 + lim * 0.12)) * (CP[k] < top1 ? 0.4 : 1));
+      } else if (w) {
+        var c = { f: cur > put[j] ? (cur - put[j]) / Math.max(1, pot + put.reduce(function (x, q) { return x + q; }, 0) - (cur - put[j])) : 0, up: ups, br: Math.max(1, br.n || 1), foes: Math.max(1, live - 1), lead: lead === j, flop: street === 'flop', river: street === 'river' };
+        var z = a === 'fold' ? 0 : up ? 2 : 1, big = up && !c.f && e[2] > 0.9 * pot;
+        for (k = 0; k < N2; k++) if (T.x[k] >= 0) { habit(T.x[k], T.d[k], c, y); w[k] *= Math.max(0.03, A[z] * (big && T.x[k] > 0.45 && T.x[k] < 0.8 ? 0.5 : 1)); } else w[k] = 0;
+      }
+      if (up) { ups++; if (street === 'pre') lead = j; else if (br.s !== street || br.j !== j) { br.n = br.j === j ? (br.n || 0) + 1 : 1; br.s = street; br.j = j; } put[j] = e[2]; cur = Math.max(cur, e[2]); } else if (a === 'call') put[j] += e[2]; else if (a === 'fold') live--;
+    });
+    return { W: W, Y: Y, L: L, lead: lead, br: br };
+  }
+
+  /* One way the rest of the hand could go. G = the table, me first to act with `first`. -> chips won or lost from here. */
+  function playout(G, first, seed) {
+    var n = G.n, P = G.p, i, j, q, s = G.s, cur = G.cur, ups = G.ups, left = 0, can = 0, br = G.br, by = G.by, mine = P[G.me].st, turn = G.me, x, r, to, f, pot = G.pot, X = G.X[s], c = G.c, mr = G.minr;
+    for (i = 0; i < n; i++) { q = P[i]; q.s = q.st; q.b = q.bet; q.t = q.tot; q.o = q.out; q.d = q.acted || q.st <= 0; if (!q.o) { left++; if (q.s > 0) can++; } }
+    var rnd = function () { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
+    for (;;) {
+      for (;;) { // one round of betting
+        q = P[turn];
+        if (!q.o && !q.d && q.s > 0) {
+          if (first) { r = first[0]; to = first[1]; } else {
+            f = cur - q.b; if (f > q.s) f = q.s;
+            if (!f && can < 2) { r = 1; } else {
+              c.f = f > 0 ? f / Math.max(1, pot - f) : 0; c.up = ups; c.br = br || 1; c.foes = left - 1 || 1; c.lead = G.lead === turn; c.flop = s === 0; c.river = s === 2;
+              habit(X.x[q.c], X.d[q.c], c, q.y); x = rnd(); r = x < A[0] ? 0 : x < A[0] + A[1] ? 1 : 2;
+              if (r === 2) { to = ups ? cur * 3 : 0.66 * pot; if (ups > 2 || can < 2 && f >= 0 && cur >= q.b + q.s) r = 1; }
+            }
+          }
+          if (r === 2) { if (to > q.b + q.s * 0.7 && !first) to = q.b + q.s; to = Math.min(q.b + q.s, Math.max(to, cur + mr)); if (to <= cur) r = 1; }
+          q.d = 1;
+          if (r === 0) { if (turn === G.me) return q.s - mine; q.o = 1; left--; can--; if (left < 2) break; }
+          else { x = Math.min(q.s, (r === 2 ? to : cur) - q.b); q.s -= x; q.b += x; q.t += x; pot += x; if (q.s <= 0) can--; }
+          if (r === 2) { mr = Math.max(mr, to - cur); cur = to; ups++; if (by !== turn || ups === 1) { br = by === turn ? br + 1 : 1; by = turn; } for (j = 0; j < n; j++) if (j !== turn && !P[j].o && P[j].s > 0) P[j].d = 0; }
+          first = null;
+        }
+        for (j = 1; j <= n; j++) { i = (turn + j) % n; q = P[i]; if (!q.o && !q.d && q.s > 0 && (can > 1 || q.b < cur)) break; }
+        if (j > n) break;
+        turn = i;
+      }
+      if (left < 2) break;
+      if (s === 2) break;
+      s++; X = G.X[s]; cur = 0; ups = 0; mr = G.bb;
+      for (i = 0; i < n; i++) { P[i].b = 0; P[i].d = P[i].s <= 0; }
+      if (can > 1) { turn = n === 2 && G.hu ? 1 : 0; for (j = 0; j < n && (P[turn].o || P[turn].s <= 0); j++) turn = (turn + 1) % n; }
+    }
+    var I = P[G.me], won = 0;
+    if (I.o) return I.s - mine;
+    if (left < 2) return I.s + pot - mine;
+    X = G.X[2].x; var was = 0, lvl, sum, best, tie; // showdown, one side pot at a time
+    while (was < I.t) {
+      lvl = I.t; for (i = 0; i < n; i++) if (!P[i].o && P[i].t > was && P[i].t < lvl) lvl = P[i].t;
+      sum = 0; best = -1; tie = 0;
+      for (i = 0; i < n; i++) { q = P[i]; sum += Math.max(0, Math.min(q.t, lvl) - was); if (!q.o && q.t >= lvl) { x = X[q.c]; if (x > best) { best = x; tie = 1; } else if (x === best) tie++; } }
+      if (X[I.c] === best) won += sum / tie;
+      was = lvl;
+    }
+    return I.s + won - mine;
+  }
+
+  function draw(cum, r) { var lo = 0, hi = N2 - 1, m; r *= cum[hi]; while (lo < hi) { m = (lo + hi) >> 1; if (cum[m] > r) hi = m; else lo = m + 1; } return lo; }
+  var MIND = { runs: [14, 22, 1], each: [26, 20, 420], mix: 0.02 };
+  function deep(v, rand) {
+    var o = v.o, R = read(v), K = ranges(v, R.foes), n0 = v.board.length, st = n0 - 3, runs = v.quick ? Math.min(8, MIND.runs[st]) : MIND.runs[st], each = MIND.each[st] * (v.quick ? 0.5 : 1) | 0, i, j, k, m;
+    var ups = R.now, pot = o.pot, acts = [], base = {}; v.hole.concat(v.board).forEach(function (c) { base[c] = 1; });
+    acts.push([o.check ? 1 : 0, 0]); if (!o.check) acts.push([1, 0]);
+    if (o.raise) {
+      var all = pot + o.cur - o.bet, seenTo = {}, add = function (to) { to = Math.max(o.min, Math.min(o.max, tidy(v, to))); if (!seenTo[to]) { seenTo[to] = 1; acts.push([2, to]); } };
+      (ups ? [0.6, 1.1] : st === 2 ? [0.33, 0.66, 1, 1.5] : [0.33, 0.66, 1]).forEach(function (f) { add(o.cur + f * all); });
+      if (o.max <= o.cur + 2.2 * all) add(o.max);
+    }
+    var cum = {}; R.foes.forEach(function (j) { var w = K.W[j], c = new Float64Array(N2), t = 0; for (k = 0; k < N2; k++) { if (!base[CA[k]] && !base[CB[k]]) t += w[k]; c[k] = t; } cum[j] = c; });
+    var G = { n: v.n, me: v.i, s: st, cur: o.cur, ups: ups, pot: pot, bb: v.bb, minr: Math.max(v.bb, o.min - o.cur), lead: K.lead, br: K.br.n || 0, by: K.br.j === undefined ? -1 : K.br.j, hu: v.n === 2, c: {}, X: [null, null, null] };
+    G.p = v.seats.map(function (q, j) { return { st: q.stack, bet: q.bet, tot: q.tot, out: !!q.out, acted: j === v.i ? 0 : q.acted ? 1 : 0, y: j === v.i ? EVEN : K.Y[j] || EVEN, c: 0 }; });
+    G.p[v.i].c = AT[v.hole[0] * 52 + v.hole[1]];
+    G.X[st] = table(v.board, n0);
+    var ev = new Float64Array(acts.length), done = 0, b = v.board.slice(), c;
+    for (m = 0; m < runs; m++) {
+      b.length = n0; while (b.length < 5) { do c = (rand() * 52) | 0; while (base[c] || b.indexOf(c) >= 0); b.push(c); }
+      if (st < 1) G.X[1] = table(b, 4); if (st < 2) G.X[2] = table(b, 5);
+      var fin = G.X[2].x;
+      for (k = 0; k < each; k++) {
+        var took = {}, ok = true;
+        for (i = 0; i < R.foes.length && ok; i++) {
+          for (j = 0; j < 12; j++) { c = draw(cum[R.foes[i]], rand()); if (fin[c] >= 0 && !took[CA[c]] && !took[CB[c]]) break; }
+          if (j === 12) ok = false; else { took[CA[c]] = took[CB[c]] = 1; G.p[R.foes[i]].c = c; }
+        }
+        if (!ok) continue;
+        var seed = (rand() * 4294967296) | 0; done++;
+        for (i = 0; i < acts.length; i++) ev[i] += playout(G, acts[i], seed);
+      }
+    }
+    if (!done) return medium(v, rand);
+    var best = 0, T = MIND.mix * pot * done, sum = 0; for (i = 1; i < acts.length; i++) if (ev[i] > ev[best]) best = i;
+    var w = acts.map(function (_, i) { var x = Math.exp((ev[i] - ev[best]) / T); if (x < 0.1) x = 0; sum += x; return x; }), r = rand() * sum;
+    for (i = 0; i < acts.length - 1 && r >= w[i]; i++) r -= w[i];
+    return { a: ['fold', o.check ? 'check' : 'call', 'raise'][acts[i][0]], to: acts[i][1] };
+  }
+  /* Chance of winning if all the cards were turned up now, against the hands they're likely to have. */
+  function against(v, foes, K, sims, rand) {
+    var base = {}, won = 0, done = 0, n = v.board.length, k, i, j, c, s, x, y, tie, took, b, hs; v.hole.concat(v.board).forEach(function (q) { base[q] = 1; });
+    var cum = foes.map(function (f) { var w = K.W[f], o = new Float64Array(N2), t = 0; for (k = 0; k < N2; k++) { if (!base[CA[k]] && !base[CB[k]]) t += w[k]; o[k] = t; } return o; });
+    for (s = 0; s < sims; s++) {
+      took = {}; hs = [];
+      for (i = 0; i < cum.length; i++) { for (j = 0; j < 12; j++) { c = draw(cum[i], rand()); if (!took[CA[c]] && !took[CB[c]]) break; } if (j === 12) break; took[CA[c]] = took[CB[c]] = 1; hs.push(c); }
+      if (hs.length < cum.length) continue;
+      b = v.board.slice(); while (b.length < 5) { do c = (rand() * 52) | 0; while (base[c] || took[c]); took[c] = 1; b.push(c); }
+      for (i = 0; i < 5; i++) mine[i] = b[i];
+      mine[5] = v.hole[0]; mine[6] = v.hole[1]; x = score(mine, 7); tie = 1;
+      for (i = 0; i < hs.length; i++) { mine[5] = CA[hs[i]]; mine[6] = CB[hs[i]]; y = score(mine, 7); if (y > x) { tie = 0; break; } if (y === x) tie++; }
+      done++; if (tie) won += 1 / tie;
+    }
+    return done ? won / done : 0.5;
+  }
+  /* Before the flop it goes by shares of the raiser's own likely range. These were tuned by playing it against itself. */
+  var PF = { open2: 0.82, bb: 1, sb: 0.4, cold: 0.58, three: 0.16, bluff: 0.5, keep3: 0.55, four: 0.3, size3: 3.4, edge: 0.015 };
+  function early(v, rand) {
+    var o = v.o, R = read(v), p = pct(v.hole) * v.tight, r = rand(), bb = v.bb, heads = v.n === 2, big = v.seats[v.i].bet >= bb && !v.hist.some(function (x) { return x[0] === v.i; });
+    if (!R.raises || R.raiser < 0) { if (heads && !big && R.eff > 11) return p < PF.open2 ? raise(v, (2.2 + (r < 0.3 ? 0.4 : 0)) * bb) : pass(v); return medium(v, rand); }
+    var K = ranges(v, R.foes), L = K.L[R.raiser] || 0.2, first = v.hist.some(function (x) { return x[0] === v.i && x[1] === 'raise'; }), odds = R.price, last = R.raiser >= v.n - 2 || R.raiser < 2;
+    if (o.call > o.stack * 0.28 || o.cur >= R.eff * bb * 0.5) { // for (nearly) everything: is the price right?
+      var eq = against(v, R.foes.filter(function (j) { return v.seats[j].acted || v.seats[j].all; }), K, v.quick ? 250 : 700, rand);
+      return eq > odds + (R.behind ? 0.04 : PF.edge) + (v.tour ? 0.015 : 0) ? (o.raise && !o.allInCall && eq > 0.5 ? raise(v, o.max) : stay(v)) : pass(v);
+    }
+    if (R.eff <= 18 && R.raises === 1 && p < L * 0.45) return raise(v, o.max);
+    var up = v.seats[R.raiser].seen, give = Math.max(0.2, Math.min(1.2, ((up[7] + 4) / (up[6] + 8) - 0.3) / 0.3)), price = Math.pow(0.28 / Math.max(0.1, odds), 0.9), crowd = Math.pow(0.85, Math.max(0, R.foes.length - 1 - R.behind)), keep, more;
+    if (R.raises === 1) {
+      more = L * PF.three;
+      keep = big ? L * PF.bb * price + 0.03 : v.i === 0 && v.n > 2 ? L * PF.sb * price : L * PF.cold * (R.behind > 2 ? 0.8 : 1);
+      if (p < more || p > keep * 0.8 && p < keep * 1.3 && R.behind < 3 && r < PF.bluff * v.bold * give * crowd) return raise(v, o.cur * (R.last ? 3 : PF.size3) + R.limps * bb);
+      return p < keep * crowd ? stay(v) : pass(v);
+    }
+    more = L * PF.four; keep = first ? Math.max(opens(v.n, v.i) * PF.keep3 * price, L * 0.7) * (R.last ? 1.1 : 0.9) : L * 0.5;
+    if (R.raises > 2) keep = L * 0.9;
+    if (p < more || R.raises === 2 && first && p > keep && p < keep * 1.15 && r < 0.35 * give) return raise(v, R.eff * bb < o.cur * 5 ? o.max : o.cur * 2.3);
+    return p < keep ? stay(v) : pass(v);
+  }
+  function hard(v, rand) { return v.street === 'pre' ? early(v, rand) : deep(v, rand); }
+
   function legal(v, d) {
     var o = v.o, a = d.a, to = d.to;
     if (a === 'raise' && !o.raise) a = 'call';
@@ -233,7 +425,7 @@ var Brain = (function () {
   }
   function decide(v, rand) { return legal(v, (v.level > 1 ? hard : v.level > 0 ? medium : easy)(v, rand || Math.random)); }
 
-  var api = { decide: decide, view: view, score: score, equity: equity, pct: pct, fit: fit, kind: kind };
+  var api = { decide: decide, view: view, score: score, equity: equity, pct: pct, fit: fit, kind: kind, table: table, opens: opens, again: again };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
 })();

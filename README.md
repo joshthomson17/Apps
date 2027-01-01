@@ -154,9 +154,13 @@ tournament you can skip to the result. Computer players buy back into cash games
 themselves.
 
 - **Easy** plays too many hands, calls too much and rarely bets.
-- **Medium** picks its starting hands by position and calls when the odds are right.
-- **Hard** works out what you are likely to hold from your betting, adjusts to position,
-  stack sizes and how you have been playing, and bluffs.
+- **Medium** plays sound poker by rule of thumb: position, stack sizes, pot odds, what your
+  betting suggests, and the odd bluff.
+- **Hard** keeps a weight on every hand each opponent could hold and adjusts them all after
+  each thing they do. Then it plays the rest of the hand out a few thousand times for each
+  choice it has and takes the best, mixing near ties so it can't be read. It learns how you
+  play: how often you raise, re-raise, bet and back down. In tests it beats Medium, sound
+  steady play, and someone who just keeps betting, by a wide margin.
 
 Computer players only ever see what someone in their seat would: their own two cards, the
 board and the betting. `bot.js` is never given the deck.
