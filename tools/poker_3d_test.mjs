@@ -53,8 +53,8 @@ const up = (p) => p.waitForFunction(() => PokerDebug.deep && PokerDebug.deep.lan
 const shot = async (p, n) => { if (shots) await p.screenshot({ path: join(shots, n + '.png') }); };
 
 const tests = {
-  async play() { // every shape of screen, with a full table, everyone staying in. SIZE=932x430 for just one
-    for (const group of [[[390, 844, 5], [320, 568, 7], [1280, 800, 7]], [[390, 664, 7], [844, 390, 5], [768, 1024, 3]], [[360, 640, 6], [932, 430, 7], [430, 932, 1]]].map((g) => g.filter((x) => !process.env.SIZE || x[0] + 'x' + x[1] === process.env.SIZE))) await Promise.all(group.map(async ([w, h, n]) => {
+  async play() { // every shape of screen, with a full table, everyone staying in. SIZE=932x430x7 for just one: across, down and how many computers
+    for (const group of process.env.SIZE ? [[process.env.SIZE.split('x').map(Number)]] : [[[390, 844, 5], [320, 568, 7], [1280, 800, 7]], [[390, 664, 7], [844, 390, 5], [768, 1024, 3]], [[360, 640, 6], [932, 430, 7], [393, 852, 4], [430, 932, 1]]]) await Promise.all(group.map(async ([w, h, n]) => {
       const p = await open(w, h, { call: true }); await start(p, n); await up(p); const hands = await watch(p, 9000, `${w}x${h} with ${n}`); await shot(p, `${w}x${h}-${n}`); log(`${w}x${h}, ${n + 1} players: ${hands} hands, nothing out of place`); await p.context().close();
     }));
   },
@@ -73,9 +73,11 @@ const tests = {
     await p.waitForFunction(() => document.querySelector('#acts .row'), null, { timeout: 20000 }); await p.waitForTimeout(1500); const n = () => p.evaluate(() => PokerDebug.deep.drawing.render.frame), a = await n(); await p.waitForTimeout(1500); assert((await n()) - a < 3, 'nothing is drawn while nothing changes'); log('less motion: no flight, and no drawing when nothing changes'); await p.context().close();
   },
   async end() { // all in until somebody has everything
-    const p = await open(390, 844, { call: true }); await start(p, 2); await up(p); const shove = (p) => p.evaluate(() => { const q = document.querySelectorAll('#acts .row .btn'), m = document.querySelector('#bet .marks button:last-child'); if (!PokerDebug.deep || !PokerDebug.deep.landed || document.querySelector('.sheet')) return; for (const b of document.querySelectorAll('#acts .btn')) if (/^(Skip|Next)/.test(b.textContent)) return b.click(); if (q.length > 1 && /Fold/.test(q[0].textContent)) { if (q[2] && m) { m.click(); document.querySelectorAll('#acts .row .btn')[2].click(); } else q[1].click(); } });
+    const p = await open(390, 844, { call: true }); await start(p, 2); await up(p); const shove = (p) => p.evaluate(() => { const q = document.querySelectorAll('#acts .row .btn'), m = document.querySelector('#bet .marks button:last-child'); if (!PokerDebug.deep || !PokerDebug.deep.landed) return; for (const b of document.querySelectorAll('#acts .btn')) if (/^(Skip|Next)/.test(b.textContent)) return b.click(); if (q.length > 1 && /Fold/.test(q[0].textContent)) { if (q[2] && m) { m.click(); document.querySelectorAll('#acts .row .btn')[2].click(); } else q[1].click(); } });
     const done = Date.now() + 70000; while (!(await p.locator('.sheet .rank, .rank').count())) { assert(Date.now() < done, 'the tournament finishes'); await watch(p, 1500, 'all in', shove); } await p.waitForTimeout(1500); await shot(p, 'results');
-    assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#seats .plate')).opacity), '0', 'names step aside for the results'); await p.getByRole('button', { name: /See the (board|table)/ }).click(); await p.waitForTimeout(900); assert.deepEqual(await look(p), []); await shot(p, 'after'); log('played to the end: results, then back to the table');
+    assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#seats .plate')).opacity), '0', 'names step aside for the results'); await p.getByRole('button', { name: /See the (board|table)/ }).click(); await p.waitForTimeout(900); assert.deepEqual(await look(p), []); await shot(p, 'after');
+    const names = () => p.evaluate(() => [...document.querySelectorAll('#seats .plate')].map((e) => getComputedStyle(e).opacity).join()); assert.equal(await names(), '1,1,1', 'and come back once the results are closed');
+    await p.getByRole('button', { name: 'Results' }).click(); await p.waitForTimeout(700); await p.locator('.sheet').getByRole('button', { name: 'Play again' }).click(); await p.getByRole('button', { name: 'Start game', exact: true }).last().click(); await p.waitForFunction(() => PokerDebug.g && !PokerDebug.g.table.S().members.some((m) => m.place)); await up(p); await p.waitForTimeout(900); assert.equal(await names(), '1,1,1', 'and are there in the next game'); assert.equal(await p.evaluate(() => PokerDebug.g.table.S().hn), 1); await shot(p, 'again'); log('played to the end: results, back to the table, then another game');
     await p.context().close();
   },
 };

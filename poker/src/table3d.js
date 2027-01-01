@@ -82,7 +82,7 @@ function Table3D(canvas, o) {
     sun.position.set(0, y + 0.25, L.middle); sun.target.position.set(0, 0, L.middle); sun.power0 = 2.75 * y * y; haze.position.y = y / 2; haze.scale.set(a, y, b * 0.95); DUST.box.value.set(a * 2.3, 2.6, b * 2.2);
   }
   var floor = add(new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshStandardMaterial({ map: P.picture(P.carpet(), { tile: [26, 26], sharp: 8 }), roughness: 0.85 }))); floor.rotation.x = -PI / 2; floor.position.y = -1.7;
-  var hall = new T.MeshBasicMaterial({ map: P.another(), transparent: true, depthWrite: false, fog: false });
+  var hall = new T.MeshBasicMaterial({ map: P.another(), color: '#e7e7e7', transparent: true, depthWrite: false, fog: false });
   (function () { // the other tables, each under its own lamp
     var at = [], r, k, m, M4 = new T.Matrix4(); for (r = -3; r <= 3; r++) for (k = -4; k <= 3; k++) if (r || k) at.push([r * 6.4, k * 8.2 - 0.4]);
     m = new T.InstancedMesh(new T.PlaneGeometry(4.8, 7.2), hall, at.length);
@@ -126,7 +126,7 @@ function Table3D(canvas, o) {
   function heap(key) { return heaps[key] || (heaps[key] = { key: key, c: [] }); }
   function spotOf(h) { // where a heap stands, which way its columns run, how high they go and how big the chips are drawn
     var k = h.key[0], s = k === 'p' ? null : L.at[h.key.slice(1)]; if (!s) return { x: L.potx, z: L.pot, ax: 1, az: 0, bx: 0, bz: 1, high: 7, size: 0.95 };
-    return k === 's' ? { x: s.sx, z: s.sz, ax: s.tx, az: s.tz, bx: -s.nx, bz: -s.nz, high: s.me ? 7 : 8, size: s.me ? (L.tall ? 1 : 0.8) : L.chip } : { x: s.bx, z: s.bz, ax: 1, az: 0, bx: 0, bz: 1, high: 6, size: L.crowd ? 0.84 : 0.92 };
+    return k === 's' ? { x: s.sx, z: s.sz, ax: s.tx, az: s.tz, bx: -s.nx, bz: -s.nz, high: s.me ? 7 : 8, size: s.me ? L.mine : L.chip } : { x: s.bx, z: s.bz, ax: 1, az: 0, bx: 0, bz: 1, high: 6, size: L.crowd ? 0.84 : 0.92 };
   }
   function arrange(h) { // the same kind goes together, in columns
     var s = spotOf(h), cols = 0, by = {}, w = CR * 2.07 * s.size;
@@ -191,7 +191,7 @@ function Table3D(canvas, o) {
   function away(key, to, x) { var k = cards[key]; if (!k) return; delete cards[key]; k.hot = false; k.light = 0; k.shade = 1; put(k, to, x); k.end = k.t0 + k.dur; leaving.push(k); }
   /* the rest of the pack, and the button that says whose deal it is */
   var pack = add(new T.Mesh(cardShape, [rear, rear]), 1), puck = (function () {
-    var c = P.paper(128, 128), g = c.getContext('2d'); g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#c69a45'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 53, 0, TAU); g.stroke(); g.fillStyle = '#221d18'; g.font = '700 74px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('D', 64, 68);
+    var c = P.paper(128, 128), g = c.getContext('2d'); g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#c69a45'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 53, 0, TAU); g.stroke(); g.fillStyle = '#282220'; P.write(g, 'D', 64, 89, 50, 90);
     var s = new T.MeshStandardMaterial({ color: '#fbf6ea', roughness: 0.3 }); return add(new T.Mesh(new T.CylinderGeometry(0.084, 0.084, 0.026, 40), [s, new T.MeshStandardMaterial({ map: P.picture(c, { sharp: 8 }), roughness: 0.3 }), s]), 1);
   })(); pack.scale.set(0.68, 0.68, 20);
 
@@ -205,19 +205,21 @@ function Table3D(canvas, o) {
   }
   /* For each seat: f the player, c their cards, s their chips, b their bet, d the pack and q the button. */
   function seats(list) {
-    L.at = {}; L.order = list; L.crowd = list.length > 6; L.chip = L.crowd ? 0.76 : 0.86; if (L.b < 2.1 && L.tall) L.chip -= 0.08; var n = list.length, b = L.b, room = ground(W / 2, Math.min(L.bet.y, L.hole[0].y - L.hole[0].w * 0.71) - 45)[1] - 0.1,
+    L.at = {}; L.order = list; L.crowd = list.length > 6; L.chip = L.crowd ? 0.76 : 0.86; L.mine = L.tall ? 1 : 0.8; if (L.b < 2.1 && L.tall) { L.chip -= 0.08; L.mine = 0.86; } var n = list.length, b = L.b, room = ground(W / 2, Math.min(L.bet.y, L.hole[0].y - L.hole[0].w * 0.71) - 45)[1] - 0.1,
       one = Math.max(b * (L.crowd ? 0.12 : 0.27), L.board + 0.53 + L.chip * 0.4), two = Math.min(room, Math.max(b * 0.45, one + 0.62)); one = Math.min(one, L.crowd ? two - 0.52 : room); // side seats: below the board, and clear of your own cards and the bet slider
     list.forEach(function (k, i) {
       var w = (L.tall && TALL[n][i - 1]) || [0, 0], e = edge(w[0], w[1] < -0.5 ? w[1] * b : w[1] < 0.3 ? one : two, n, i), d = e.x < -0.15 ? -1 : e.x > 0.15 ? 1 : 0, s = L.at[k] = { me: !i, nx: e.nx, nz: e.nz, tx: -e.nz, tz: e.nx, u: e.u, y: 0.118, yaw: Math.atan2(-e.nx, -e.nz) };
       var set = function (q, x, z) { s[q + 'x'] = x; s[q + 'z'] = z; }, inn = function (q, far, by) { set(q, e.x - e.nx * far + s.tx * by, e.z - e.nz * far + s.tz * by); }, px = function (q, x, y) { var g = ground(x, y); set(q, g[0], g[1]); };
-      if (!i && L.tall) { set('c', -0.5, b - 0.42); set('s', 0.13, b - 0.56); set('b', L.crowd ? 0.06 : b < 1.7 ? -0.2 : -0.02, Math.max(b - 1.12, L.pot + 0.32)); set('d', 0.42, b - 0.86); set('q', 0.66, b - 0.86); set('f', L.crowd ? Math.max(-0.52, (115 - W / 2) * (L.dist - (b - 0.86 - L.tz) * Math.cos(L.pitch)) / L.px) : -0.52, b - 0.86); s.y = 0; }
+      if (!i && L.tall) { var name = Math.max(b - 0.86, ground(0, L.hole[0].y - L.hole[0].w * 0.71 - 48)[1]), mine = Math.min(b - 0.56, ground(0, L.hole[0].y - L.hole[0].w * 0.39 - 4)[1] - 0.22 * L.mine); set('c', -0.5, b - 0.42); set('s', 0.13, mine); set('b', L.crowd ? 0.06 : b < 1.7 ? -0.2 : -0.02, Math.max(mine - 0.56, L.pot + 0.32)); set('d', 0.42, b - 0.86); set('q', 0.66, b - 0.86); set('f', L.crowd ? Math.max(-0.52, (115 - W / 2) * (L.dist - (name - L.tz) * Math.cos(L.pitch)) / L.px) : -0.52, name); s.y = 0; }
       else if (!i) { var r = L.hole[0], h = r.w * 0.71, x = r.x - r.w / 2; s.y = 0; px('c', x + r.w, r.y); px('s', x - r.w * 0.72, r.y + h * 0.2); px('f', x - r.w * 1.75 - 36, r.y - 12); px('b', L.low ? x - 14 : x + r.w, r.y - h - (L.low ? 16 : 52)); px('d', x - r.w * 2.4, r.y - h * 1.1); px('q', x - r.w * 1.5, r.y - h * 1.15); }
       else if (L.tall && Math.abs(e.nx) > 0.8) { s.y = 0.031; set('f', d * (e.z > 0.8 ? 1.04 : 1.1), e.z); set('c', d * 0.62, e.z + 0.03); set('s', d * 0.72, e.z - 0.33); set('b', d * 0.3, Math.min(e.z + 0.02, b - 1.14)); set('d', d * 0.74, e.z + 0.46); set('q', d * 0.51, e.z + (L.crowd ? 0.34 : 0.5)); }
       else if (L.tall) { inn('f', -0.26, 0); inn('c', d ? 0.46 : 0.54, 0); inn('s', 0.36, 0.34 * (d || 1)); inn('b', 0.86, 0); inn('d', 0.42, -0.34 * (d || 1)); inn('q', 0.64, -0.36 * (d || 1)); }
       else { inn('f', -0.24, 0); inn('c', 0.34, 0); inn('s', 0.3, 0.31 * (d || 1)); inn('b', 0.62, 0); inn('d', 0.32, -0.34 * (d || 1)); inn('q', 0.5, -0.3 * (d || 1)); }
+      if (i) { var k = L.tall ? 1 : 0.78, most = Math.min(inside(s.fz, s.y + 0.45 * k) - 0.128 * k, inside(s.fz, s.y + 0.03) - 0.18 * k); s.fx = clamp(s.fx, -most, most); } // everybody in full view
       if (i) { var u = L.px / (L.dist - (s.bz - L.tz) * Math.cos(L.pitch)), y = H / 2 + (s.bz - L.tz) * Math.sin(L.pitch) * u, x = W / 2 + s.bx * u; if (x > L.bet.x - 16 && x < L.bet.r + 16 && y > L.bet.y - (L.low ? 4 : 46)) { if (L.low) px('b', L.bet.x - 94, L.bet.y + 16); else s.bz = ground(0, L.bet.y - 46)[1]; } } // a bet never lies under the slider
     });
   }
+  function inside(z, up) { return (W / 2 - 7) * (L.dist - up * Math.sin(L.pitch) - (z - L.tz) * Math.cos(L.pitch)) / L.px; } // how far across the screen reaches, this far down the table and this high above it
   function ground(x, y) { // the point on the felt behind this pixel
     var c = Math.cos(L.pitch), s = Math.sin(L.pitch), u = (H / 2 - y) / L.px, t = s * L.dist / (s - u * c); return [(x - W / 2) / L.px * t, L.tz + c * L.dist - (u * s + c) * t, t];
   }
@@ -266,7 +268,7 @@ function Table3D(canvas, o) {
   function stand(sway) { // sway: breathing a little, which the labels don't follow
     var k = calm || !sway ? 0 : 1, yaw = look.x + k * Math.sin(now * 0.23) * 0.011, p = L.pitch + look.y + k * Math.sin(now * 0.31 + 1) * 0.005 - mood.now * 0.07, d = L.dist * (1 - mood.now * 0.07), tz = mix(L.tz, L.board, mood.now * 0.4);
     if (fly) { var f = clamp((now - fly.t0) / fly.secs, 0, 1), g = soft(clamp((f - 0.28) / 0.72, 0, 1)); p = mix(1.553, p, g); d = mix(L.dist * fly.far, d, both(f)); yaw = mix(fly.yaw, yaw, soft(f)); tz = mix(L.middle, tz, g); }
-    p = clamp(p, 0.2, 1.555); hall.color.setScalar(mix(0.05, 0.8, soft(clamp((p - 0.9) / 0.6, 0, 1)))); cam.position.set(Math.sin(yaw) * Math.cos(p) * d, Math.sin(p) * d, tz + Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, 0, tz); cam.updateMatrixWorld();
+    p = clamp(p, 0.2, 1.555); hall.opacity = soft(clamp((p - 1) / 0.5, 0, 1)); cam.position.set(Math.sin(yaw) * Math.cos(p) * d, Math.sin(p) * d, tz + Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, 0, tz); cam.updateMatrixWorld();
   }
   function seen(x, y, z) { v3.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); var d = -v3.z, u = L.px / d; return [W / 2 + v3.x * u, H / 2 - v3.y * u, d]; } // across, down, and how far off
   function label(s) { return seen(s.fx, s.y, s.fz + (s.me ? 0 : 0.1)); } // the top of a name

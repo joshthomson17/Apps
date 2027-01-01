@@ -36,8 +36,7 @@
 .ring circle { fill: none; stroke-width: 3; } .ring .bg { stroke: rgba(0,0,0,.4); } .ring .fg { stroke: var(--gold); stroke-dasharray: 100 100; transition: stroke .4s; } .av.low .ring .fg { stroke: var(--bad); }
 .seat.turn .ring { opacity: 1; } .seat.turn .av { animation: glow 1.6s ease-in-out infinite alternate; }
 @keyframes glow { to { box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 0 20px 3px rgba(230,189,102,.55); } }
-.seat.won .av { animation: won .7s ease-in-out infinite alternate; }
-@keyframes won { from { box-shadow: 0 0 0 3px var(--gold), 0 0 12px var(--gold); } to { box-shadow: 0 0 0 3px var(--gold-hi), 0 0 32px 6px var(--gold); transform: scale(1.06); } }
+.seat.won .av { box-shadow: 0 0 0 3px var(--gold); }
 .av .btnchip { position: absolute; right: -10px; top: -4px; width: 21px; height: 21px; border-radius: 50%; background: var(--cream); color: var(--ink); font: 800 11.5px/21px var(--serif); text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
 .av .net { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--felt-lo); background: var(--good); } .av .net.warn { background: var(--warn); } .av .net.bad { background: var(--bad); }
 .plate { margin-top: 3px; padding: 2px 8px 3px; border-radius: 11px; background: rgba(6,31,23,.88); text-align: center; transition: background .2s, color .2s; max-width: 100%; min-width: 66px; line-height: 1.2; }
@@ -124,10 +123,10 @@
 .deep #pot { min-width: 0; min-height: 0; padding: 2px 11px; font-size: 15.5px; background: rgba(3,20,14,.74); } .deep #pot span { display: none; }
 .deep #say { width: min(74%, 380px); height: auto; text-shadow: 0 1px 2px #02100a, 0 0 14px #02100a, 0 0 26px #02100a; } .deep #hint b { text-shadow: 0 1px 2px #02100a, 0 0 12px #02100a; }
 .deep .seat { width: 0; height: 0; margin: 0; display: block; transform: none; transition: opacity .3s; } .deep .seat .cards { position: absolute; }
-.deep .plate { position: absolute; left: 0; top: 0; translate: -50% 0; margin: 0; width: max-content; max-width: 104px; box-shadow: 0 2px 10px rgba(0,0,0,.5); } .deep .seat.won .plate { box-shadow: 0 0 0 2px var(--gold), 0 0 24px rgba(230,189,102,.75); }
+.deep .plate { position: absolute; left: 0; top: 0; translate: -50% 0; margin: 0; width: max-content; max-width: 104px; box-shadow: 0 2px 10px rgba(0,0,0,.5); } .deep .seat.won .plate { box-shadow: 0 0 0 2px var(--gold); }
 .deep .seat .tag { left: 0; top: 0; right: auto; bottom: auto; margin: 0; box-shadow: 0 2px 8px rgba(0,0,0,.45); } .deep .seat .tag .pchips { display: none; } .deep .seat .tag.bet { padding-left: 9px; }
-.deep .av { position: absolute; width: 0; height: 0; box-shadow: none; animation: none !important; } .deep .av > :not(.net) { display: none; } .deep .av .net { right: auto; bottom: auto; left: 26px; top: -5px; }
+.deep .av { position: absolute; width: 0; height: 0; box-shadow: none !important; animation: none !important; } .deep .av > :not(.net) { display: none; } .deep .av .net { right: auto; bottom: auto; left: 26px; top: -5px; }
 .deep .pop { top: -96px; translate: -50% 0; }
 .deep .tag.fold { opacity: 0; } /* their piece leans back and goes dark instead */
 /* Nothing in the way until the camera has come down. */
-.deep .plate, .deep .tag, .deep #pot, .deep #say, .deep #dock { transition: opacity .5s; } .arriving .plate, .arriving .seat .tag, .arriving #pot, .arriving #say, .arriving #dock, .deep:has(~ .veil .rank) .plate, .deep:has(~ .veil .rank) .tag { opacity: 0; } .arriving #dock { pointer-events: none; }
+.deep .plate, .deep .tag, .deep #pot, .deep #say, .deep #dock { transition: opacity .5s; } .arriving .plate, .arriving .seat .tag, .arriving #pot, .arriving #say, .arriving #dock, .deep:has(~ .veil.on .rank) .plate, .deep:has(~ .veil.on .rank) .tag { opacity: 0; } .arriving #dock { pointer-events: none; }

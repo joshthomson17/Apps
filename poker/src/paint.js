@@ -126,7 +126,7 @@ function Paint3D(T) {
   }
   function face(rank, suit) { // rank 0 is a two and 12 an ace
     var c = paper(W, H), g = c.getContext('2d'), name = rank === 8 ? '10' : '23456789TJQKA'[rank], i; stock(g); g.fillStyle = suit % 2 ? RED : INK;
-    for (i = 0; i < 2; i++) { if (i) { g.translate(W, H); g.rotate(PI); } write(g, name, 52, 128, 102, 70); glyph(g, SUITS[suit], 52, 173, 56); }
+    for (i = 0; i < 2; i++) { if (i) { g.translate(W, H); g.rotate(PI); } write(g, name, name[1] ? 55 : 52, name[1] ? 124 : 128, name[1] ? 92 : 102, name[1] ? 82 : 70); glyph(g, SUITS[suit], 52, 173, 56); }
     glyph(g, SUITS[suit], W / 2, H / 2, rank === 12 ? 130 : 106); return picture(c, { sharp: 16 });
   }
   function back() { // burgundy, with the faintest of weaves
@@ -188,6 +188,6 @@ function Paint3D(T) {
   }
   function smallest(n, blind) { var d = 6; while (d > 0 && DENOMS[d - 1][0] <= blind && n % DENOMS[d - 1][0] === 0) d--; return d; } // the biggest kind that can still pay this exactly
 
-  return { TAU: TAU, dice: dice, paper: paper, picture: picture, outline: outline, sweep: sweep, bulge: bulge, top: top, wool: wool, timber: timber, hide: hide, carpet: carpet, print: print, glow: glow, another: another,
+  return { TAU: TAU, dice: dice, paper: paper, picture: picture, outline: outline, sweep: sweep, bulge: bulge, top: top, wool: wool, timber: timber, hide: hide, carpet: carpet, print: print, write: write, glow: glow, another: another,
     face: face, back: back, card: card, curl: curl, chipFace: chipFace, chip: chip, change: change, smallest: smallest };
 }
